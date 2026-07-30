@@ -1,39 +1,31 @@
 ## 本次修改
 
-- 初始化 FastAPI 模块化单体后端
-- 增加 PostgreSQL 数据库
-- 增加 SQLAlchemy 和 Alembic 迁移
-- 增加 Dockerfile 与 Docker Compose
-- 增加健康检查接口
-- 增加统一异常处理和请求日志
-- 增加 Pytest 基础测试
-- 增加 README 和 Makefile
+- 增加管理员与员工最小登录，使用 Argon2id 和 JWT Access Token
+- 增加合同人工录入、草稿编辑和状态管理
+- 增加多条产品明细与 Decimal 金额合计
+- 增加合同附件上传、鉴权下载和本地命名卷存储
+- 增加合同确认与金额差异显式确认流程
+- 增加订单及订单产品快照自动生成
+- 增加管理员与员工固定数据范围
+- 增加用户幂等初始化脚本和 Makefile 命令
+- 增加 `20260730_0002` 数据库迁移和真实 API 回归测试
 
-## Docker 服务
+## 当前访问规则
 
-- db
-- migrate
-- backend
-
-## 验证结果
-
-- `docker compose -f compose.yaml -f compose.dev.yaml config`：通过。
-- `docker compose -f compose.yaml -f compose.dev.yaml up -d --build`：镜像构建成功；db 健康，migrate 退出码为 0，backend 健康。
-- `curl /`、`curl /api/v1/health`、`curl /api/v1/health/db`：均返回 200 和预期 JSON，并包含 `X-Request-ID`。
-- 数据库停止期间 `/api/v1/health/db` 返回统一的 503；恢复后返回 200。
-- `docker compose -f compose.yaml -f compose.dev.yaml run --rm backend pytest`：4 passed。
-- `docker compose -f compose.yaml -f compose.dev.yaml run --rm backend alembic current`：`20260729_0001 (head)`。
-- 写入 `system_metadata` 验证标记并重启 PostgreSQL 后再次查询：数据仍存在。
-- 生产环境开启 debug：应用按预期拒绝启动，错误消息不回显 Secret。
+- 系统管理员可访问全部合同、附件和订单，并可取消已确认合同
+- 员工只能访问自己创建的合同、附件和对应订单
+- 数据范围由后端强制执行
+- 当前尚未实现细粒度权限配置
 
 ## 当前范围
 
-本次仅完成后端基础设施，没有实现任何正式业务模块。
+本 PR 没有实现 OCR、生产、原材料领用、入库、发货、退补货、开票、收款、采购、前端、Redis、Celery 或 MinIO。
 
-## 风险和注意事项
+## 验证
 
-- 生产部署必须替换示例密钥和数据库密码。
-- 生产环境应由外部 TLS 入口代理，并建立定期备份策略。
-- 验收机器的 8000/5432 已被其他项目占用，本地 `.env` 使用 8001/5433；这些本机值未提交，默认示例仍为 8000/5432。
-- 当前 FastAPI TestClient 依赖发出一条上游弃用警告，不影响 4 项测试通过；后续升级依赖时应复查。
-- 当前环境未安装 GitHub CLI；若无法通过其他方式创建 PR，需要安装并认证 `gh` 后执行创建命令。
+- Docker Compose 配置、镜像构建和服务健康检查
+- Alembic upgrade / downgrade / upgrade 往返验证
+- 管理员和员工初始化、登录及固定数据范围
+- 合同、两条产品、附件、确认、订单快照和管理员取消的真实 API 流程
+- 数据库与附件在容器重启后的持久性
+- Pytest 全量回归

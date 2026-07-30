@@ -43,6 +43,8 @@ services:
       POSTGRES_HOST: db
     ports:
       - "${APP_PORT:-8000}:8000"
+    volumes:
+      - contract_uploads_data:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -63,3 +65,4 @@ services:
 
 volumes:
   postgres_data:
+  contract_uploads_data:

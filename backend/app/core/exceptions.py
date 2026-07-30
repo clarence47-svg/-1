@@ -4,6 +4,7 @@ import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -80,6 +81,24 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=exc.status_code,
             code=f"HTTP_{exc.status_code}",
             message=str(exc.detail),
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_exception(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        detail = [
+            {
+                "field": ".".join(str(part) for part in error["loc"]),
+                "message": error["msg"],
+            }
+            for error in exc.errors()
+        ]
+        return error_response(
+            status_code=422,
+            code="VALIDATION_ERROR",
+            message="请求参数校验失败",
+            detail=detail,
         )
 
     @app.exception_handler(Exception)

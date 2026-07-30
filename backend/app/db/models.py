@@ -6,6 +6,13 @@ from sqlalchemy import DateTime, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.modules.contracts.models import (  # noqa: F401
+    Contract,
+    ContractAttachment,
+    ContractItem,
+)
+from app.modules.orders.models import Order, OrderItem  # noqa: F401
+from app.modules.users.models import User  # noqa: F401
 
 
 class SystemMetadata(Base):
