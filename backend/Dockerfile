@@ -21,7 +21,9 @@ RUN python -m pip install \
     && useradd --system --gid app --home-dir /app app
 
 COPY --chown=app:app . .
-RUN chmod +x /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh \
+    && mkdir -p /app/uploads \
+    && chown app:app /app/uploads
 
 USER app
 
