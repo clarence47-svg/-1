@@ -1,0 +1,101 @@
+.business-status {
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  color: inherit;
+  text-align: left;
+  background: #f6f7f9;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+button.business-status {
+  font: inherit;
+}
+
+.business-status.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.business-status.is-clickable:hover {
+  box-shadow: 0 5px 14px rgb(16 24 40 / 9%);
+  transform: translateY(-1px);
+}
+
+.business-status-label {
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.business-status-time {
+  color: #8b95a5;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.business-status-pending {
+  color: #667085;
+  background: #f4f5f7;
+  border-color: #e6e8ec;
+}
+
+.business-status-pending.is-clickable:hover {
+  border-color: #cdd2da;
+}
+
+.business-status-partial {
+  color: #a56816;
+  background: #fff8e9;
+  border-color: #f4dfb5;
+}
+
+.business-status-partial .business-status-time {
+  color: #b18449;
+}
+
+.business-status-partial.is-clickable:hover {
+  border-color: #e6c575;
+}
+
+.business-status-completed {
+  color: #218658;
+  background: #edf9f3;
+  border-color: #bfe6d1;
+}
+
+.business-status-completed .business-status-time {
+  color: #5b9d7b;
+}
+
+.business-status-completed.is-clickable:hover {
+  border-color: #7fcca3;
+}
+
+.business-status-overdue {
+  color: #c64040;
+  background: #fff1f1;
+  border-color: #f1cdcd;
+}
+
+.business-status-overdue .business-status-time {
+  color: #ba7272;
+}
+
+.business-status-overdue.is-clickable:hover {
+  border-color: #df9c9c;
+}
+
+.business-status.is-compact {
+  width: auto;
+  min-width: 108px;
+  min-height: 48px;
+}

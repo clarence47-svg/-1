@@ -1,0 +1,95 @@
+.production-overall-status {
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  text-align: left;
+  background: #f4f5f7;
+  border: 1px solid #e6e8ec;
+  border-radius: 8px;
+}
+
+button.production-overall-status {
+  font: inherit;
+}
+
+.production-overall-status strong {
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.production-overall-status span {
+  color: #8b95a5;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.production-overall-status.is-clickable {
+  cursor: pointer;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.production-overall-status.is-clickable:hover {
+  box-shadow: 0 5px 14px rgb(16 24 40 / 9%);
+  transform: translateY(-1px);
+}
+
+.production-overall-status.is-pendingMaterial,
+.production-overall-status.is-all {
+  color: #667085;
+}
+
+.production-overall-status.is-pendingProduction,
+.production-overall-status.is-producing {
+  color: #a56816;
+  background: #fff8e9;
+  border-color: #f4dfb5;
+}
+
+.production-overall-status.is-pendingProduction span,
+.production-overall-status.is-producing span {
+  color: #b18449;
+}
+
+.production-overall-status.is-pendingInbound {
+  color: #246bfd;
+  background: #edf4ff;
+  border-color: #cfe0ff;
+}
+
+.production-overall-status.is-pendingInbound span {
+  color: #6d94e4;
+}
+
+.production-overall-status.is-exception {
+  color: #c64040;
+  background: #fff1f1;
+  border-color: #f1cdcd;
+}
+
+.production-overall-status.is-exception span {
+  color: #ba7272;
+}
+
+.production-overall-status.is-completed {
+  color: #218658;
+  background: #edf9f3;
+  border-color: #bfe6d1;
+}
+
+.production-overall-status.is-completed span {
+  color: #5b9d7b;
+}
+
+.production-overall-status.is-compact {
+  width: auto;
+  min-width: 112px;
+  min-height: 48px;
+}

@@ -1,0 +1,41 @@
+:root {
+  color: #1d2939;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  background: #f4f7fb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-width: 1080px;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: #f4f7fb;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.page-card {
+  background: #fff;
+  border: 1px solid #e8edf4;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgb(16 24 40 / 3%);
+}
+
+.coming-soon-card {
+  min-height: calc(100vh - 132px);
+  display: grid;
+  place-items: center;
+}

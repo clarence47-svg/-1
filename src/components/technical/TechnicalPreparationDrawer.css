@@ -1,0 +1,234 @@
+.technical-preparation-drawer .ant-drawer-header {
+  padding: 18px 22px;
+  border-bottom-color: #edf1f6;
+}
+
+.technical-preparation-drawer .ant-drawer-body {
+  padding: 20px 22px;
+  background: #f6f8fb;
+}
+
+.technical-preparation-drawer .ant-drawer-footer {
+  padding: 14px 22px;
+  background: #fff;
+  border-top-color: #e8edf4;
+}
+
+.technical-drawer-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.technical-drawer-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.technical-overview-card,
+.technical-section-card {
+  border: 1px solid #e6ebf2 !important;
+  box-shadow: 0 4px 14px rgb(16 24 40 / 3%);
+}
+
+.technical-overview-card .ant-card-body {
+  padding: 18px 20px;
+}
+
+.technical-overview-top {
+  margin-bottom: 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.technical-overview-top > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.technical-overview-card .ant-descriptions {
+  padding-top: 15px;
+  border-top: 1px solid #edf1f6;
+}
+
+.technical-overview-card .ant-descriptions-item-label {
+  color: #98a2b3;
+  font-size: 11px;
+}
+
+.technical-overview-card .ant-descriptions-item-content {
+  color: #344054;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.technical-section-card .ant-card-head {
+  min-height: 58px;
+  padding-inline: 20px;
+  border-bottom-color: #edf1f6;
+}
+
+.technical-section-card .ant-card-head-title {
+  color: #253347;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.technical-section-card .ant-card-body {
+  padding: 18px 20px;
+}
+
+.technical-section-card .ant-table-thead > tr > th {
+  color: #667085;
+  font-size: 11px;
+  background: #f8fafc;
+}
+
+.technical-section-card .ant-table-tbody > tr > td {
+  color: #475467;
+  font-size: 11px;
+}
+
+.technical-section-card .ant-table-cell-fix-right,
+.technical-section-card .ant-table-cell-fix-end {
+  background: #fff;
+  box-shadow: -8px 0 12px rgb(16 24 40 / 4%);
+}
+
+.technical-section-card .ant-table-tbody > tr:hover .ant-table-cell-fix-right,
+.technical-section-card .ant-table-tbody > tr:hover .ant-table-cell-fix-end {
+  background: #fbfcfe !important;
+}
+
+.technical-section-owner {
+  color: #667085;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.technical-overview-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.technical-overview-stage-card {
+  border: 1px solid #e6ebf2 !important;
+  box-shadow: 0 4px 14px rgb(16 24 40 / 3%);
+}
+
+.technical-overview-stage-card .ant-card-body {
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.technical-overview-stage-card .ant-card-body > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.technical-overview-stage-card strong {
+  color: #344054;
+  font-size: 14px;
+}
+
+.technical-overview-stage-card span {
+  color: #8b95a5;
+  font-size: 11px;
+}
+
+.technical-version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.technical-version-item {
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: #f8fafc;
+  border: 1px solid #e8edf4;
+  border-radius: 9px;
+}
+
+.technical-version-item > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.technical-version-item .ant-typography {
+  font-size: 12px;
+}
+
+.technical-activity-item {
+  display: grid;
+  grid-template-columns: 95px 1fr;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.technical-drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.technical-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.technical-modal-alert {
+  margin-bottom: 18px;
+}
+
+.drawing-preview-placeholder {
+  min-height: 310px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #8ca3c4;
+  background:
+    linear-gradient(#edf2f8 1px, transparent 1px),
+    linear-gradient(90deg, #edf2f8 1px, transparent 1px),
+    #fbfcfe;
+  background-size: 24px 24px;
+  border: 1px solid #dfe6ef;
+  border-radius: 10px;
+}
+
+.drawing-preview-placeholder > .anticon {
+  margin-bottom: 12px;
+  font-size: 38px;
+}
+
+.drawing-preview-placeholder .ant-typography {
+  margin: 0 0 5px;
+}
+
+.supplement-checkbox-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1280px) {
+  .technical-overview-stage-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,294 @@
+.technical-page {
+  max-width: 1680px;
+  margin: 0 auto;
+}
+
+.technical-page-heading {
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.technical-page-heading .ant-typography {
+  margin: 0;
+}
+
+.technical-page-heading h3.ant-typography {
+  margin-bottom: 6px;
+  color: #182230;
+  font-size: 22px;
+}
+
+.technical-page-heading p.ant-typography {
+  color: #7b8797;
+  font-size: 13px;
+}
+
+.technical-stat-grid {
+  margin-bottom: 18px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.technical-stat-card {
+  border: 1px solid #e7ecf3 !important;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(16 24 40 / 3%);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.technical-stat-card:hover,
+.technical-stat-card.is-active {
+  border-color: #9dbbfa !important;
+  box-shadow: 0 7px 18px rgb(36 107 253 / 10%);
+  transform: translateY(-1px);
+}
+
+.technical-stat-card.is-active::after {
+  position: absolute;
+  right: 16px;
+  bottom: 0;
+  left: 16px;
+  height: 2px;
+  background: #246bfd;
+  border-radius: 2px 2px 0 0;
+  content: '';
+}
+
+.technical-stat-card .ant-card-body {
+  padding: 17px 18px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.technical-stat-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  color: #667085;
+  font-size: 18px;
+  background: #f1f3f5;
+  border-radius: 10px;
+}
+
+.technical-stat-card .ant-statistic-title {
+  margin-bottom: 1px;
+  color: #667085;
+  font-size: 12px;
+}
+
+.technical-stat-card .ant-statistic-content {
+  color: #182230;
+  font-size: 24px;
+  font-weight: 650;
+}
+
+.technical-stat-card.stat-inProgress .technical-stat-icon {
+  color: #a56816;
+  background: #fff7e8;
+}
+
+.technical-stat-card.stat-supplement .technical-stat-icon {
+  color: #c35b22;
+  background: #fff1e9;
+}
+
+.technical-stat-card.stat-confirmed .technical-stat-icon {
+  color: #218658;
+  background: #eaf7f0;
+}
+
+.technical-stat-card.stat-reconfirm .technical-stat-icon {
+  color: #7b4cb2;
+  background: #f6efff;
+}
+
+.technical-filter-card,
+.technical-table-card {
+  border: 1px solid #e7ecf3 !important;
+  box-shadow: 0 4px 16px rgb(16 24 40 / 3%);
+}
+
+.technical-filter-card {
+  margin-bottom: 18px;
+}
+
+.technical-filter-card .ant-card-body {
+  padding: 18px 20px;
+}
+
+.technical-filter-form {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(126px, 0.72fr)) minmax(220px, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+}
+
+.technical-filter-form .ant-form-item {
+  margin: 0;
+}
+
+.technical-filter-form .ant-picker,
+.technical-filter-form .ant-select,
+.technical-filter-form .ant-input-affix-wrapper {
+  width: 100%;
+}
+
+.technical-filter-actions {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.technical-table-card .ant-card-body {
+  padding: 0;
+}
+
+.technical-table-heading {
+  padding: 20px 22px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.technical-table-heading .ant-typography {
+  margin: 0;
+}
+
+.technical-table-heading h4.ant-typography {
+  margin-bottom: 4px;
+  color: #182230;
+  font-size: 17px;
+}
+
+.technical-table-heading span.ant-typography {
+  font-size: 12px;
+}
+
+.technical-table-count {
+  color: #7b8797;
+  font-size: 12px;
+}
+
+.technical-table-count .anticon {
+  margin-right: 6px;
+  color: #4f76b6;
+}
+
+.technical-status-table {
+  border-top: 1px solid #edf1f6;
+}
+
+.technical-status-table .ant-table {
+  border-radius: 0 0 12px 12px;
+}
+
+.technical-status-table .ant-table-thead > tr > th {
+  padding-block: 12px;
+  color: #526071;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  background: #f8fafc;
+}
+
+.technical-status-table .ant-table-tbody > tr > td {
+  padding: 10px 8px;
+  vertical-align: middle;
+}
+
+.technical-status-table .ant-table-tbody > tr:hover > td {
+  background: #fbfcfe !important;
+}
+
+.technical-status-table .ant-table-cell-fix-left,
+.technical-status-table .ant-table-cell-fix-right,
+.technical-status-table .ant-table-cell-fix-start,
+.technical-status-table .ant-table-cell-fix-end {
+  background: #fff;
+}
+
+.technical-status-table .ant-table-tbody > tr:hover .ant-table-cell-fix-left,
+.technical-status-table .ant-table-tbody > tr:hover .ant-table-cell-fix-right,
+.technical-status-table .ant-table-tbody > tr:hover .ant-table-cell-fix-start,
+.technical-status-table .ant-table-tbody > tr:hover .ant-table-cell-fix-end {
+  background: #fbfcfe !important;
+}
+
+.technical-order-link {
+  padding: 4px 2px;
+  color: #2459b8;
+  font-size: 13px;
+  font-weight: 650;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.technical-order-link:hover {
+  color: #1647a0;
+  background: #edf4ff;
+}
+
+.technical-product-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.technical-product-cell strong,
+.technical-product-cell span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.technical-product-cell strong {
+  color: #344054;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.technical-product-cell span {
+  color: #8b95a5;
+  font-size: 11px;
+}
+
+.technical-version-tag {
+  min-width: 38px;
+  margin: 0;
+  text-align: center;
+}
+
+.technical-empty-value,
+.technical-date-cell {
+  color: #7b8797;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.technical-status-table .ant-pagination {
+  margin-inline: 22px;
+}
+
+@media (max-width: 1380px) {
+  .technical-filter-form {
+    grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(120px, 0.72fr)) minmax(210px, 1fr);
+  }
+
+  .technical-filter-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
