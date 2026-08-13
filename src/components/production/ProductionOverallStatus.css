@@ -41,8 +41,7 @@ button.production-overall-status {
   transform: translateY(-1px);
 }
 
-.production-overall-status.is-pendingMaterial,
-.production-overall-status.is-all {
+.production-overall-status.is-pendingMaterial {
   color: #667085;
 }
 
@@ -66,16 +65,6 @@ button.production-overall-status {
 
 .production-overall-status.is-pendingInbound span {
   color: #6d94e4;
-}
-
-.production-overall-status.is-exception {
-  color: #c64040;
-  background: #fff1f1;
-  border-color: #f1cdcd;
-}
-
-.production-overall-status.is-exception span {
-  color: #ba7272;
 }
 
 .production-overall-status.is-completed {

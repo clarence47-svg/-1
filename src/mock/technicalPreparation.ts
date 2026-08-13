@@ -2,7 +2,6 @@ import { delay, http, HttpResponse } from 'msw'
 import type {
   DrawingPayload,
   MaterialPayload,
-  SupplementRequestPayload,
   TechnicalActivity,
   TechnicalDrawing,
   TechnicalMaterial,
@@ -10,39 +9,26 @@ import type {
   TechnicalPreparationListItem,
   TechnicalPreparationListResponse,
   TechnicalPreparationStatus,
-  TechnicalRequirements,
   TechnicalSectionKey,
   TechnicalSectionStatus,
   TechnicalVersion,
 } from '../types/technicalPreparation'
+import type { AfterSalesType } from '../types/afterSales'
+import {
+  emitAfterSalesTechnicalConfirmed,
+  getAfterSalesSourceLabel,
+} from './afterSalesWorkflow'
 
 interface TechnicalPreparationState extends TechnicalPreparationListItem {
   materialVersion: string
   drawingVersion: string
-  requirements: TechnicalRequirements
   activities: TechnicalActivity[]
 }
-
-const createRequirements = (
-  processingRequirement = '',
-  dimensionRequirement = '',
-  qualityRequirement = '',
-  specialProcess = '',
-  technicalRemark = '',
-  updatedAt: string | null = null,
-): TechnicalRequirements => ({
-  processingRequirement,
-  dimensionRequirement,
-  qualityRequirement,
-  specialProcess,
-  technicalRemark,
-  updatedAt,
-})
 
 const preparations: TechnicalPreparationState[] = [
   {
     id: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     customerName: '广州市星河设备有限公司',
     productName: '智能装配工作台',
     contractQuantity: 100,
@@ -51,31 +37,21 @@ const preparations: TechnicalPreparationState[] = [
     materialUpdatedAt: '2026-08-09 11:10',
     drawingStatus: 'confirmed',
     drawingUpdatedAt: '2026-08-09 10:20',
-    requirementStatus: 'confirmed',
-    requirementUpdatedAt: '2026-08-09 13:40',
     status: 'confirmed',
     technicalVersion: 'V2',
     owner: '张工',
     updatedAt: '2026-08-09 14:30',
     materialVersion: 'M2',
     drawingVersion: 'D2',
-    requirements: createRequirements(
-      '所有安装面去毛刺，装配后动作顺畅',
-      '关键安装孔位公差 ±0.05mm',
-      '外观无划伤，整机连续运行 8 小时无异常',
-      '表面阳极氧化，颜色按图纸要求',
-      '执行数量调整不影响材料规格及图纸方案',
-      '2026-08-09 13:40',
-    ),
     activities: [
-      { id: 'TA001', time: '2026-08-09 14:30', operator: '张工', content: '技术确认完成，生成 V2' },
+      { id: 'TA001', time: '2026-08-09 14:30', operator: '张工', content: '技术准备确认完成，进入生产管理' },
       { id: 'TA002', time: '2026-08-09 11:10', operator: '张工', content: '修改铝型材规格并完成确认' },
       { id: 'TA003', time: '2026-08-09 10:20', operator: '张工', content: '上传 drawing-v2.pdf' },
     ],
   },
   {
     id: 'O002',
-    orderNo: 'DD202608005',
+    orderNo: 'HT202608005',
     customerName: '佛山市华南智造有限公司',
     productName: '精密控制柜',
     contractQuantity: 80,
@@ -84,22 +60,12 @@ const preparations: TechnicalPreparationState[] = [
     materialUpdatedAt: '2026-08-08 16:20',
     drawingStatus: 'partial',
     drawingUpdatedAt: '2026-08-09 09:45',
-    requirementStatus: 'confirmed',
-    requirementUpdatedAt: '2026-08-08 17:10',
     status: 'inProgress',
     technicalVersion: null,
     owner: '刘工',
     updatedAt: '2026-08-09 09:45',
     materialVersion: 'M1',
     drawingVersion: 'D0',
-    requirements: createRequirements(
-      '柜体折弯后焊缝打磨平整',
-      '柜体外形尺寸按技术图纸执行',
-      '防护等级达到 IP54',
-      '柜体喷粉处理',
-      '',
-      '2026-08-08 17:10',
-    ),
     activities: [
       { id: 'TA004', time: '2026-08-09 09:45', operator: '刘工', content: '上传柜体结构图，等待确认' },
       { id: 'TA005', time: '2026-08-08 16:20', operator: '刘工', content: '原材料清单确认完成' },
@@ -107,32 +73,29 @@ const preparations: TechnicalPreparationState[] = [
   },
   {
     id: 'O003',
-    orderNo: 'DD202608008',
+    orderNo: 'HT202608008',
     customerName: '深圳市远拓自动化有限公司',
     productName: '自动化输送单元',
     contractQuantity: 100,
     executionQuantity: 100,
     materialStatus: 'confirmed',
     materialUpdatedAt: '2026-08-08 15:30',
-    drawingStatus: 'supplement',
+    drawingStatus: 'pending',
     drawingUpdatedAt: '2026-08-09 10:15',
-    requirementStatus: 'supplement',
-    requirementUpdatedAt: '2026-08-09 10:15',
-    status: 'supplement',
+    status: 'pending',
     technicalVersion: null,
     owner: '王工',
     updatedAt: '2026-08-09 10:15',
     materialVersion: 'M1',
     drawingVersion: 'D0',
-    requirements: createRequirements('输送机构装配后无卡顿', '', '', '', '', '2026-08-09 09:30'),
     activities: [
-      { id: 'TA006', time: '2026-08-09 10:15', operator: '王工', content: '要求补充：图纸、产品规格、技术参数' },
+      { id: 'TA006', time: '2026-08-09 10:15', operator: '王工', content: '要求补充：图纸' },
       { id: 'TA007', time: '2026-08-08 15:30', operator: '王工', content: '确认原材料清单' },
     ],
   },
   {
     id: 'O004',
-    orderNo: 'DD202608012',
+    orderNo: 'HT202608012',
     customerName: '东莞市启明工业科技有限公司',
     productName: '工装夹具套件',
     contractQuantity: 50,
@@ -141,54 +104,41 @@ const preparations: TechnicalPreparationState[] = [
     materialUpdatedAt: null,
     drawingStatus: 'pending',
     drawingUpdatedAt: null,
-    requirementStatus: 'pending',
-    requirementUpdatedAt: null,
     status: 'pending',
     technicalVersion: null,
     owner: '陈工',
     updatedAt: '2026-08-08 16:45',
     materialVersion: 'M0',
     drawingVersion: 'D0',
-    requirements: createRequirements(),
     activities: [
       { id: 'TA008', time: '2026-08-08 16:45', operator: '系统管理员', content: '订单进入技术准备' },
     ],
   },
   {
     id: 'O005',
-    orderNo: 'DD202607026',
+    orderNo: 'HT202607026',
     customerName: '珠海市新锐机电有限公司',
     productName: '电气控制模块',
     contractQuantity: 60,
     executionQuantity: 60,
-    materialStatus: 'reconfirm',
+    materialStatus: 'pending',
     materialUpdatedAt: '2026-08-09 12:20',
     drawingStatus: 'confirmed',
     drawingUpdatedAt: '2026-07-21 15:40',
-    requirementStatus: 'confirmed',
-    requirementUpdatedAt: '2026-07-21 16:00',
-    status: 'reconfirm',
+    status: 'pending',
     technicalVersion: 'V1',
     owner: '张工',
     updatedAt: '2026-08-09 12:20',
     materialVersion: 'M1',
     drawingVersion: 'D1',
-    requirements: createRequirements(
-      '模块按工艺卡装配并完成通电检查',
-      '接口位置尺寸按图纸执行',
-      '绝缘电阻及耐压测试合格',
-      '三防漆喷涂',
-      '',
-      '2026-07-21 16:00',
-    ),
     activities: [
-      { id: 'TA009', time: '2026-08-09 12:20', operator: '张工', content: '替换连接器型号，技术资料待重新确认' },
-      { id: 'TA010', time: '2026-07-21 16:10', operator: '张工', content: '技术确认完成，生成 V1' },
+      { id: 'TA009', time: '2026-08-09 12:20', operator: '张工', content: '修改连接器型号，等待技术确认' },
+      { id: 'TA010', time: '2026-07-21 16:10', operator: '张工', content: '技术准备确认完成，进入生产管理' },
     ],
   },
   {
     id: 'O006',
-    orderNo: 'DD202607018',
+    orderNo: 'HT202607018',
     customerName: '中山市汇达装备有限公司',
     productName: '视觉检测工作站',
     contractQuantity: 30,
@@ -197,29 +147,19 @@ const preparations: TechnicalPreparationState[] = [
     materialUpdatedAt: '2026-07-14 14:20',
     drawingStatus: 'confirmed',
     drawingUpdatedAt: '2026-07-14 15:10',
-    requirementStatus: 'confirmed',
-    requirementUpdatedAt: '2026-07-14 15:25',
     status: 'confirmed',
     technicalVersion: 'V1',
     owner: '刘工',
     updatedAt: '2026-07-14 15:30',
     materialVersion: 'M1',
     drawingVersion: 'D1',
-    requirements: createRequirements(
-      '相机支架位置可调，线缆分槽布置',
-      '检测视野及工作距离按方案图执行',
-      '重复检测准确率不低于 99.5%',
-      '设备内部消光处理',
-      '',
-      '2026-07-14 15:25',
-    ),
     activities: [
-      { id: 'TA011', time: '2026-07-14 15:30', operator: '刘工', content: '技术确认完成，生成 V1' },
+      { id: 'TA011', time: '2026-07-14 15:30', operator: '刘工', content: '技术准备确认完成，进入生产管理' },
     ],
   },
   {
     id: 'O007',
-    orderNo: 'DD202608016',
+    orderNo: 'HT202608016',
     customerName: '惠州市科锐制造有限公司',
     productName: '伺服压装设备',
     contractQuantity: 40,
@@ -228,23 +168,20 @@ const preparations: TechnicalPreparationState[] = [
     materialUpdatedAt: '2026-08-09 08:40',
     drawingStatus: 'confirmed',
     drawingUpdatedAt: '2026-08-09 09:10',
-    requirementStatus: 'partial',
-    requirementUpdatedAt: '2026-08-09 09:25',
     status: 'inProgress',
     technicalVersion: null,
     owner: '王工',
     updatedAt: '2026-08-09 09:25',
     materialVersion: 'M0',
     drawingVersion: 'D1',
-    requirements: createRequirements('压装轴线与工装中心重合', '有效行程 200mm', '', '', '', '2026-08-09 09:25'),
     activities: [
-      { id: 'TA012', time: '2026-08-09 09:25', operator: '王工', content: '保存技术要求草稿' },
+      { id: 'TA012', time: '2026-08-09 09:25', operator: '王工', content: '更新原材料确认信息' },
       { id: 'TA013', time: '2026-08-09 09:10', operator: '王工', content: '确认总装图纸' },
     ],
   },
   {
     id: 'O008',
-    orderNo: 'DD202608021',
+    orderNo: 'HT202608021',
     customerName: '江门市恒力机械有限公司',
     productName: '非标测试治具',
     contractQuantity: 25,
@@ -253,15 +190,12 @@ const preparations: TechnicalPreparationState[] = [
     materialUpdatedAt: null,
     drawingStatus: 'pending',
     drawingUpdatedAt: null,
-    requirementStatus: 'pending',
-    requirementUpdatedAt: null,
     status: 'pending',
     technicalVersion: null,
     owner: '陈工',
     updatedAt: '2026-08-09 08:55',
     materialVersion: 'M0',
     drawingVersion: 'D0',
-    requirements: createRequirements(),
     activities: [
       { id: 'TA014', time: '2026-08-09 08:55', operator: '系统管理员', content: '订单进入技术准备' },
     ],
@@ -283,7 +217,7 @@ const materialsByOrder: Record<string, TechnicalMaterial[]> = {
   ],
   O004: [],
   O005: [
-    { id: 'TM007', orderId: 'O005', name: '连接器', specification: 'M12-8P 屏蔽型', unit: '个', requiredQuantity: 120, remark: '型号已变更', owner: '张工', status: 'reconfirm', updatedAt: '2026-08-09 12:20' },
+    { id: 'TM007', orderId: 'O005', name: '连接器', specification: 'M12-8P 屏蔽型', unit: '个', requiredQuantity: 120, remark: '型号已变更', owner: '张工', status: 'pending', updatedAt: '2026-08-09 12:20' },
     { id: 'TM008', orderId: 'O005', name: '控制板', specification: 'PCB-A17', unit: '块', requiredQuantity: 60, remark: '', owner: '张工', status: 'confirmed', updatedAt: '2026-07-21 14:30' },
   ],
   O006: [
@@ -301,39 +235,39 @@ export const getMockTechnicalMaterials = (orderId: string): TechnicalMaterial[] 
 
 const drawingsByOrder: Record<string, TechnicalDrawing[]> = {
   O001: [
-    { id: 'TD001', orderId: 'O001', name: 'drawing-v2.pdf', version: 'D2.0', uploadedAt: '2026-08-09 10:20', uploader: '张工', owner: '张工', status: 'confirmed' },
-    { id: 'TD002', orderId: 'O001', name: '电气接线图-v1.pdf', version: 'D1.0', uploadedAt: '2026-08-02 11:30', uploader: '张工', owner: '张工', status: 'confirmed' },
+    { id: 'TD001', orderId: 'O001', name: 'drawing-v2.pdf', version: 'D2.0', uploadedAt: '2026-08-09 10:20', uploader: '张工', owner: '张工', status: 'confirmed', materialIds: ['TM001', 'TM002', 'TM003'] },
+    { id: 'TD002', orderId: 'O001', name: '电气接线图-v1.pdf', version: 'D1.0', uploadedAt: '2026-08-02 11:30', uploader: '张工', owner: '张工', status: 'confirmed', materialIds: ['TM003'] },
   ],
   O002: [
-    { id: 'TD003', orderId: 'O002', name: '控制柜结构图.pdf', version: 'D1.0', uploadedAt: '2026-08-09 09:45', uploader: '刘工', owner: '刘工', status: 'partial' },
+    { id: 'TD003', orderId: 'O002', name: '控制柜结构图.pdf', version: 'D1.0', uploadedAt: '2026-08-09 09:45', uploader: '刘工', owner: '刘工', status: 'partial', materialIds: ['TM004', 'TM005'] },
   ],
   O003: [],
   O004: [],
   O005: [
-    { id: 'TD004', orderId: 'O005', name: '控制模块总装图.pdf', version: 'D1.0', uploadedAt: '2026-07-21 15:40', uploader: '张工', owner: '张工', status: 'confirmed' },
+    { id: 'TD004', orderId: 'O005', name: '控制模块总装图.pdf', version: 'D1.0', uploadedAt: '2026-07-21 15:40', uploader: '张工', owner: '张工', status: 'confirmed', materialIds: ['TM007', 'TM008'] },
   ],
   O006: [
-    { id: 'TD005', orderId: 'O006', name: '视觉工作站方案图.pdf', version: 'D1.0', uploadedAt: '2026-07-14 15:10', uploader: '刘工', owner: '刘工', status: 'confirmed' },
+    { id: 'TD005', orderId: 'O006', name: '视觉工作站方案图.pdf', version: 'D1.0', uploadedAt: '2026-07-14 15:10', uploader: '刘工', owner: '刘工', status: 'confirmed', materialIds: ['TM009'] },
   ],
   O007: [
-    { id: 'TD006', orderId: 'O007', name: '伺服压装设备总装图.pdf', version: 'D1.0', uploadedAt: '2026-08-09 09:10', uploader: '王工', owner: '王工', status: 'confirmed' },
+    { id: 'TD006', orderId: 'O007', name: '伺服压装设备总装图.pdf', version: 'D1.0', uploadedAt: '2026-08-09 09:10', uploader: '王工', owner: '王工', status: 'confirmed', materialIds: ['TM010', 'TM011'] },
   ],
   O008: [],
 }
 
 const versionsByOrder: Record<string, TechnicalVersion[]> = {
   O001: [
-    { id: 'TV001', orderId: 'O001', version: 'V1', confirmedBy: '张工', confirmedAt: '2026-08-02 14:10', materialVersion: 'M1', drawingVersion: 'D1', requirementsSnapshot: createRequirements('安装面去毛刺', '安装孔位公差 ±0.1mm', '连续运行 4 小时无异常', '阳极氧化', '', '2026-08-02 14:00') },
-    { id: 'TV002', orderId: 'O001', version: 'V2', confirmedBy: '张工', confirmedAt: '2026-08-09 14:30', materialVersion: 'M2', drawingVersion: 'D2', requirementsSnapshot: createRequirements('所有安装面去毛刺，装配后动作顺畅', '关键安装孔位公差 ±0.05mm', '外观无划伤，整机连续运行 8 小时无异常', '表面阳极氧化，颜色按图纸要求', '执行数量调整不影响材料规格及图纸方案', '2026-08-09 13:40') },
+    { id: 'TV001', orderId: 'O001', version: 'V1', confirmedBy: '张工', confirmedAt: '2026-08-02 14:10', materialVersion: 'M1', drawingVersion: 'D1' },
+    { id: 'TV002', orderId: 'O001', version: 'V2', confirmedBy: '张工', confirmedAt: '2026-08-09 14:30', materialVersion: 'M2', drawingVersion: 'D2' },
   ],
   O002: [],
   O003: [],
   O004: [],
   O005: [
-    { id: 'TV003', orderId: 'O005', version: 'V1', confirmedBy: '张工', confirmedAt: '2026-07-21 16:10', materialVersion: 'M1', drawingVersion: 'D1', requirementsSnapshot: createRequirements('模块按工艺卡装配并完成通电检查', '接口位置尺寸按图纸执行', '绝缘电阻及耐压测试合格', '三防漆喷涂', '', '2026-07-21 16:00') },
+    { id: 'TV003', orderId: 'O005', version: 'V1', confirmedBy: '张工', confirmedAt: '2026-07-21 16:10', materialVersion: 'M1', drawingVersion: 'D1' },
   ],
   O006: [
-    { id: 'TV004', orderId: 'O006', version: 'V1', confirmedBy: '刘工', confirmedAt: '2026-07-14 15:30', materialVersion: 'M1', drawingVersion: 'D1', requirementsSnapshot: createRequirements('相机支架位置可调，线缆分槽布置', '检测视野及工作距离按方案图执行', '重复检测准确率不低于 99.5%', '设备内部消光处理', '', '2026-07-14 15:25') },
+    { id: 'TV004', orderId: 'O006', version: 'V1', confirmedBy: '刘工', confirmedAt: '2026-07-14 15:30', materialVersion: 'M1', drawingVersion: 'D1' },
   ],
   O007: [],
   O008: [],
@@ -355,6 +289,135 @@ const formatNow = (): string => {
 const findPreparation = (orderId: string): TechnicalPreparationState | undefined =>
   preparations.find((item) => item.id === orderId)
 
+export const getMockTechnicalPreparation = (orderId: string): TechnicalPreparationDetail | undefined => {
+  const order = findPreparation(orderId)
+  return order ? toDetail(order) : undefined
+}
+
+export const getMockTechnicalDrawings = (orderId: string): TechnicalDrawing[] | undefined =>
+  drawingsByOrder[orderId]
+
+export const getMockTechnicalVersions = (orderId: string): TechnicalVersion[] | undefined =>
+  versionsByOrder[orderId]
+
+export const returnTechnicalPreparationForConfirmation = (
+  orderNo: string,
+  reason: string,
+): void => {
+  const order = preparations.find((item) => item.orderNo === orderNo)
+  if (!order) return
+  const now = addActivity(order, `生产领料申请被驳回，返回技术确认：${reason}`)
+  order.status = 'pending'
+  order.materialStatus = 'pending'
+  order.materialUpdatedAt = now
+}
+
+export const appendAfterSalesTechnicalPreparation = (payload: {
+  afterSalesNo: string
+  afterSalesType: AfterSalesType
+  originalOrderId: string
+  orderNo: string
+  customerName: string
+  productName: string
+  quantity: number
+  owner: string
+  createdAt: string
+}): string => {
+  const taskId = `ASTECH-${payload.afterSalesNo}`
+  if (findPreparation(taskId)) return taskId
+
+  const original = findPreparation(payload.originalOrderId)
+  const originalMaterials = materialsByOrder[payload.originalOrderId] ?? []
+  const originalDrawings = drawingsByOrder[payload.originalOrderId] ?? []
+  const originalVersions = versionsByOrder[payload.originalOrderId] ?? []
+  const isRepair = payload.afterSalesType === 'repair'
+  const sourceLabel = getAfterSalesSourceLabel(payload.afterSalesType, payload.afterSalesNo)
+  const technicalVersion = original?.technicalVersion ?? originalVersions.at(-1)?.version ?? 'V1'
+  const materialVersion = original?.materialVersion ?? originalVersions.at(-1)?.materialVersion ?? 'M1'
+  const drawingVersion = original?.drawingVersion ?? originalVersions.at(-1)?.drawingVersion ?? 'D1'
+  preparations.unshift({
+    id: taskId,
+    orderNo: payload.orderNo,
+    customerName: payload.customerName,
+    productName: payload.productName,
+    contractQuantity: payload.quantity,
+    executionQuantity: payload.quantity,
+    materialStatus: 'pending',
+    materialUpdatedAt: payload.createdAt,
+    drawingStatus: 'pending',
+    drawingUpdatedAt: payload.createdAt,
+    status: 'pending',
+    technicalVersion,
+    owner: payload.owner,
+    updatedAt: payload.createdAt,
+    materialVersion,
+    drawingVersion,
+    sourceType: 'after_sales',
+    sourceId: payload.afterSalesNo,
+    sourceLabel,
+    afterSalesType: payload.afterSalesType,
+    originalOrderId: payload.originalOrderId,
+    activities: [{
+      id: `TA-${taskId}`,
+      time: payload.createdAt,
+      operator: '售后服务',
+      content: isRepair
+        ? '售后审批通过；复制原材料和图纸，等待技术人员确认'
+        : '售后审批通过；复制原订单原材料和图纸，等待技术人员确认',
+    }],
+  })
+
+  materialsByOrder[taskId] = originalMaterials.length ? originalMaterials.map((material, index) => ({
+    ...material,
+    id: `TM-${taskId}-${index + 1}`,
+    orderId: taskId,
+    requiredQuantity: material.requiredQuantity,
+    status: 'pending',
+    updatedAt: payload.createdAt,
+  })) : [{
+    id: `TM-${taskId}-1`,
+    orderId: taskId,
+    name: '成品维修用料',
+    specification: '沿用原订单材料方案',
+    unit: '套',
+    requiredQuantity: payload.quantity,
+    remark: isRepair ? '返修材料保持原订单方案不变' : '补货材料待重新确认',
+    owner: payload.owner,
+    status: 'pending',
+    updatedAt: payload.createdAt,
+  }]
+  drawingsByOrder[taskId] = originalDrawings.length ? originalDrawings.map((drawing, index) => ({
+    ...drawing,
+    id: `TD-${taskId}-${index + 1}`,
+    orderId: taskId,
+    status: 'pending',
+    materialIds: [],
+  })) : [{
+    id: `TD-${taskId}-1`,
+    orderId: taskId,
+    name: `${payload.productName}-原订单确认图纸.pdf`,
+    version: drawingVersion,
+    uploadedAt: payload.createdAt,
+    uploader: payload.owner,
+    owner: payload.owner,
+    status: 'pending',
+  }]
+  versionsByOrder[taskId] = originalVersions.length ? originalVersions.map((version, index) => ({
+    ...version,
+    id: `TV-${taskId}-${index + 1}`,
+    orderId: taskId,
+  })) : [{
+    id: `TV-${taskId}-ORIGINAL`,
+    orderId: taskId,
+    version: technicalVersion,
+    confirmedBy: original?.owner ?? payload.owner,
+    confirmedAt: original?.updatedAt ?? payload.createdAt,
+    materialVersion,
+    drawingVersion,
+  }]
+  return taskId
+}
+
 const addActivity = (order: TechnicalPreparationState, content: string): string => {
   const now = formatNow()
   sequence += 1
@@ -364,8 +427,8 @@ const addActivity = (order: TechnicalPreparationState, content: string): string 
 }
 
 const getSectionFields = (section: TechnicalSectionKey): {
-  status: 'materialStatus' | 'drawingStatus' | 'requirementStatus'
-  updatedAt: 'materialUpdatedAt' | 'drawingUpdatedAt' | 'requirementUpdatedAt'
+  status: 'materialStatus' | 'drawingStatus'
+  updatedAt: 'materialUpdatedAt' | 'drawingUpdatedAt'
 } => {
   if (section === 'materials') {
     return { status: 'materialStatus', updatedAt: 'materialUpdatedAt' }
@@ -373,7 +436,22 @@ const getSectionFields = (section: TechnicalSectionKey): {
   if (section === 'drawings') {
     return { status: 'drawingStatus', updatedAt: 'drawingUpdatedAt' }
   }
-  return { status: 'requirementStatus', updatedAt: 'requirementUpdatedAt' }
+  return { status: 'drawingStatus', updatedAt: 'drawingUpdatedAt' }
+}
+
+const refreshPreparationStatus = (order: TechnicalPreparationState): void => {
+  const materials = materialsByOrder[order.id] ?? []
+  const drawings = drawingsByOrder[order.id] ?? []
+  const materialConfirmed = materials.length > 0 && materials.every((item) => item.status === 'confirmed')
+  const drawingConfirmed = drawings.length > 0 && drawings.every((item) => item.status === 'confirmed')
+  if (materialConfirmed && drawingConfirmed) {
+    order.status = 'inProgress'
+    return
+  }
+  const hasPendingSection = !materials.length || !drawings.length
+    || materials.some((item) => item.status === 'pending')
+    || drawings.some((item) => item.status === 'pending')
+  order.status = hasPendingSection ? 'pending' : 'inProgress'
 }
 
 const markSectionChanged = (
@@ -382,11 +460,11 @@ const markSectionChanged = (
   content: string,
 ): string => {
   const fields = getSectionFields(section)
-  const wasConfirmed = order.status === 'confirmed' || order.status === 'reconfirm'
+  const wasConfirmed = order.status === 'confirmed'
   const now = addActivity(order, content)
   order[fields.updatedAt] = now
-  order[fields.status] = wasConfirmed ? 'reconfirm' : 'partial'
-  order.status = wasConfirmed ? 'reconfirm' : 'inProgress'
+  order[fields.status] = wasConfirmed ? 'pending' : 'partial'
+  refreshPreparationStatus(order)
   return now
 }
 
@@ -400,9 +478,7 @@ const setSectionStatus = (
   const now = addActivity(order, content)
   order[fields.updatedAt] = now
   order[fields.status] = status
-  if (order.status !== 'reconfirm') {
-    order.status = 'inProgress'
-  }
+  refreshPreparationStatus(order)
   return now
 }
 
@@ -422,10 +498,12 @@ const toDetail = (order: TechnicalPreparationState): TechnicalPreparationDetail 
   materialUpdatedAt: order.materialUpdatedAt,
   drawingStatus: order.drawingStatus,
   drawingUpdatedAt: order.drawingUpdatedAt,
-  requirementStatus: order.requirementStatus,
-  requirementUpdatedAt: order.requirementUpdatedAt,
-  requirements: order.requirements,
   activities: order.activities,
+  sourceType: order.sourceType,
+  sourceId: order.sourceId,
+  sourceLabel: order.sourceLabel,
+  afterSalesType: order.afterSalesType,
+  originalOrderId: order.originalOrderId,
 })
 
 const toListItem = (order: TechnicalPreparationState): TechnicalPreparationListItem => ({
@@ -439,20 +517,16 @@ const toListItem = (order: TechnicalPreparationState): TechnicalPreparationListI
   materialUpdatedAt: order.materialUpdatedAt,
   drawingStatus: order.drawingStatus,
   drawingUpdatedAt: order.drawingUpdatedAt,
-  requirementStatus: order.requirementStatus,
-  requirementUpdatedAt: order.requirementUpdatedAt,
   status: order.status,
   technicalVersion: order.technicalVersion,
   owner: order.owner,
   updatedAt: order.updatedAt,
+  sourceType: order.sourceType,
+  sourceId: order.sourceId,
+  sourceLabel: order.sourceLabel,
+  afterSalesType: order.afterSalesType,
+  originalOrderId: order.originalOrderId,
 })
-
-const hasRequiredTechnicalInformation = (requirements: TechnicalRequirements): boolean =>
-  Boolean(
-    requirements.processingRequirement.trim()
-    && requirements.dimensionRequirement.trim()
-    && requirements.qualityRequirement.trim(),
-  )
 
 const refreshMaterialSummary = (order: TechnicalPreparationState): void => {
   const materials = materialsByOrder[order.id] ?? []
@@ -462,11 +536,10 @@ const refreshMaterialSummary = (order: TechnicalPreparationState): void => {
   }
   if (materials.every((item) => item.status === 'confirmed')) {
     order.materialStatus = 'confirmed'
-  } else if (order.status === 'reconfirm') {
-    order.materialStatus = 'reconfirm'
   } else {
     order.materialStatus = 'partial'
   }
+  refreshPreparationStatus(order)
 }
 
 const refreshDrawingSummary = (order: TechnicalPreparationState): void => {
@@ -477,11 +550,10 @@ const refreshDrawingSummary = (order: TechnicalPreparationState): void => {
   }
   if (drawings.every((item) => item.status === 'confirmed')) {
     order.drawingStatus = 'confirmed'
-  } else if (order.status === 'reconfirm') {
-    order.drawingStatus = 'reconfirm'
   } else {
     order.drawingStatus = 'partial'
   }
+  refreshPreparationStatus(order)
 }
 
 export const technicalPreparationHandlers = [
@@ -500,7 +572,7 @@ export const technicalPreparationHandlers = [
     const pageSize = Math.max(1, Number(url.searchParams.get('pageSize') ?? 6))
 
     const filteredItems = preparations.filter((order) => {
-      const matchesKeyword = !keyword || [order.orderNo, order.customerName, order.productName]
+      const matchesKeyword = !keyword || [order.orderNo, order.customerName, order.productName, order.sourceId ?? '', order.sourceLabel ?? '']
         .some((value) => value.toLowerCase().includes(keyword))
       const matchesStatus = !status || order.status === status
       const matchesOwner = !owner || order.owner === owner
@@ -517,9 +589,7 @@ export const technicalPreparationHandlers = [
       summary: {
         pending: preparations.filter((item) => item.status === 'pending').length,
         inProgress: preparations.filter((item) => item.status === 'inProgress').length,
-        supplement: preparations.filter((item) => item.status === 'supplement').length,
         confirmed: preparations.filter((item) => item.status === 'confirmed').length,
-        reconfirm: preparations.filter((item) => item.status === 'reconfirm').length,
       },
       items: filteredItems.slice(startIndex, startIndex + pageSize).map(toListItem),
       total: filteredItems.length,
@@ -565,7 +635,7 @@ export const technicalPreparationHandlers = [
       requiredQuantity: payload.requiredQuantity,
       remark: payload.remark,
       owner: payload.owner,
-      status: order.status === 'reconfirm' ? 'reconfirm' : payload.status ?? 'partial',
+      status: payload.status ?? 'partial',
       updatedAt: now,
     }
     materialsByOrder[orderId] = [...(materialsByOrder[orderId] ?? []), material]
@@ -592,7 +662,7 @@ export const technicalPreparationHandlers = [
       : setSectionStatus(order, 'materials', 'confirmed', `确认材料：${material.name}`)
     Object.assign(material, payload, { updatedAt: now })
     if (changedContent) {
-      material.status = order.status === 'reconfirm' ? 'reconfirm' : 'partial'
+      material.status = 'partial'
     }
     refreshMaterialSummary(order)
     return HttpResponse.json(material)
@@ -613,7 +683,7 @@ export const technicalPreparationHandlers = [
     }
     markSectionChanged(order, 'materials', `删除材料：${material.name}`)
     materialsByOrder[orderId] = materialsByOrder[orderId].filter((item) => item.id !== materialId)
-    order.materialStatus = order.status === 'reconfirm' ? 'reconfirm' : 'partial'
+    refreshMaterialSummary(order)
     return new HttpResponse(null, { status: 204 })
   }),
 
@@ -645,21 +715,22 @@ export const technicalPreparationHandlers = [
       return HttpResponse.json(drawing)
     }
 
-    if (!payload.name || !payload.version || !payload.uploader || !payload.owner) {
+    if (!payload.name || !payload.version) {
       return HttpResponse.json({ message: '请填写完整图纸信息' }, { status: 400 })
     }
+    const drawingOwner = payload.owner ?? order.owner
 
-    if (payload.action === 'replace') {
+    if (payload.action === 'update') {
       const drawing = drawings.find((item) => item.id === payload.drawingId)
       if (!drawing) return HttpResponse.json({ message: '图纸不存在' }, { status: 404 })
-      const now = markSectionChanged(order, 'drawings', `替换图纸：${payload.name}`)
+      const now = markSectionChanged(order, 'drawings', `修改图纸：${payload.name}`)
       Object.assign(drawing, {
         name: payload.name,
         version: payload.version,
-        uploader: payload.uploader,
-        owner: payload.owner,
+        owner: drawingOwner,
+        materialIds: payload.materialIds ?? [],
         uploadedAt: now,
-        status: order.status === 'reconfirm' ? 'reconfirm' : 'partial',
+        status: 'partial',
       })
       refreshDrawingSummary(order)
       return HttpResponse.json(drawing)
@@ -672,61 +743,29 @@ export const technicalPreparationHandlers = [
       orderId,
       name: payload.name,
       version: payload.version,
-      uploader: payload.uploader,
-      owner: payload.owner,
+      uploader: drawingOwner,
+      owner: drawingOwner,
+      materialIds: payload.materialIds ?? [],
       uploadedAt: now,
-      status: order.status === 'reconfirm' ? 'reconfirm' : 'partial',
+      status: 'partial',
     }
     drawingsByOrder[orderId] = [...drawings, drawing]
     refreshDrawingSummary(order)
     return HttpResponse.json(drawing, { status: 201 })
   }),
 
-  http.patch('/api/orders/:id/technical-requirements', async ({ params, request }) => {
-    await delay(320)
+  http.delete('/api/drawings/:id', async ({ params, request }) => {
+    await delay(260)
     if (!isAuthorized(request)) return unauthorized()
-    const order = findPreparation(String(params.id))
-    if (!order) return HttpResponse.json({ message: '技术准备订单不存在' }, { status: 404 })
-    const payload = await request.json() as TechnicalRequirements
-    const changed = JSON.stringify({ ...order.requirements, updatedAt: null })
-      !== JSON.stringify({ ...payload, updatedAt: null })
-    const now = changed
-      ? markSectionChanged(order, 'requirements', '保存技术要求')
-      : addActivity(order, '保存技术要求草稿')
-    order.requirements = { ...payload, updatedAt: now }
-    if (order.status !== 'reconfirm') {
-      order.requirementStatus = hasRequiredTechnicalInformation(order.requirements)
-        ? 'confirmed'
-        : 'partial'
-    }
-    order.requirementUpdatedAt = now
-    return HttpResponse.json(order.requirements)
-  }),
-
-  http.post('/api/orders/:id/technical-supplement-request', async ({ params, request }) => {
-    await delay(340)
-    if (!isAuthorized(request)) return unauthorized()
-    const order = findPreparation(String(params.id))
-    if (!order) return HttpResponse.json({ message: '技术准备订单不存在' }, { status: 404 })
-    const payload = await request.json() as SupplementRequestPayload
-    if (!payload.missingItems.length) {
-      return HttpResponse.json({ message: '请至少选择一项缺少内容' }, { status: 400 })
-    }
-    const now = addActivity(order, `要求补充：${payload.missingItems.join('、')}${payload.description ? `；${payload.description}` : ''}`)
-    order.status = 'supplement'
-    if (payload.missingItems.includes('图纸')) {
-      order.drawingStatus = 'supplement'
-      order.drawingUpdatedAt = now
-    }
-    if (payload.missingItems.includes('原材料信息')) {
-      order.materialStatus = 'supplement'
-      order.materialUpdatedAt = now
-    }
-    if (payload.missingItems.some((item) => ['产品规格', '技术参数', '其他'].includes(item))) {
-      order.requirementStatus = 'supplement'
-      order.requirementUpdatedAt = now
-    }
-    return HttpResponse.json(toDetail(order))
+    const drawingId = String(params.id)
+    const orderId = Object.keys(drawingsByOrder).find((id) => drawingsByOrder[id].some((item) => item.id === drawingId))
+    const order = orderId ? findPreparation(orderId) : undefined
+    const drawing = orderId ? drawingsByOrder[orderId].find((item) => item.id === drawingId) : undefined
+    if (!orderId || !order || !drawing) return HttpResponse.json({ message: '图纸不存在' }, { status: 404 })
+    markSectionChanged(order, 'drawings', `删除图纸：${drawing.name}`)
+    drawingsByOrder[orderId] = drawingsByOrder[orderId].filter((item) => item.id !== drawingId)
+    refreshDrawingSummary(order)
+    return new HttpResponse(null, { status: 204 })
   }),
 
   http.post('/api/orders/:id/technical-confirm', async ({ params, request }) => {
@@ -747,17 +786,15 @@ export const technicalPreparationHandlers = [
 
     const nextVersionNumber = (versionsByOrder[orderId]?.length ?? 0) + 1
     const versionName = `V${nextVersionNumber}`
-    const now = addActivity(order, `技术确认完成，生成 ${versionName}`)
+    const now = addActivity(order, '技术准备确认完成，进入生产管理')
     order.status = 'confirmed'
     order.technicalVersion = versionName
     order.materialVersion = `M${nextVersionNumber}`
     order.drawingVersion = `D${nextVersionNumber}`
     order.materialStatus = 'confirmed'
     order.drawingStatus = 'confirmed'
-    order.requirementStatus = 'confirmed'
     order.materialUpdatedAt = now
     order.drawingUpdatedAt = now
-    order.requirementUpdatedAt = now
     materials.forEach((item) => { item.status = 'confirmed' })
     drawings.forEach((item) => { item.status = 'confirmed' })
 
@@ -770,9 +807,27 @@ export const technicalPreparationHandlers = [
       confirmedAt: now,
       materialVersion: order.materialVersion,
       drawingVersion: order.drawingVersion,
-      requirementsSnapshot: { ...order.requirements },
     }
     versionsByOrder[orderId] = [...(versionsByOrder[orderId] ?? []), version]
+    if (order.sourceType === 'after_sales' && order.sourceId && order.afterSalesType) {
+      emitAfterSalesTechnicalConfirmed({
+        technicalTaskId: order.id,
+        productionTaskId: `ASPROD-${order.sourceId}`,
+        afterSalesNo: order.sourceId,
+        afterSalesType: order.afterSalesType,
+        orderNo: order.orderNo,
+        customerName: order.customerName,
+        productName: order.productName,
+        quantity: order.executionQuantity,
+        technicalVersion: version.version,
+        owner: order.owner,
+        confirmedAt: now,
+        detail: toDetail(order),
+        materials: materials.map((item) => ({ ...item })),
+        drawings: drawings.map((item) => ({ ...item })),
+        versions: (versionsByOrder[orderId] ?? []).map((item) => ({ ...item })),
+      })
+    }
     return HttpResponse.json({ version, detail: toDetail(order) })
   }),
 

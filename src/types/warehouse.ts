@@ -34,6 +34,9 @@ export type InventoryObjectType = 'material' | 'product'
 export interface WarehouseSummary {
   pendingApproval: number
   shortage: number
+  materialCount: number
+  productCount: number
+  transactionCount: number
 }
 
 export interface WarehouseTask {
@@ -56,6 +59,9 @@ export interface WarehouseTask {
   owner?: string
   rejectionReason?: string
   remark: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 export interface WarehouseListResponse<T> {
@@ -137,6 +143,9 @@ export interface WarehouseMaterialApplication {
   status: WarehouseTaskStatus
   requirements: MaterialRequirement[]
   remark: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 export interface MaterialApplicationActionPayload {
@@ -161,6 +170,9 @@ export interface MaterialShortage {
   createdAt: string
   status: 'pending' | 'completed'
   sourceApplicationId?: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 export interface MaterialShortagePayload {
@@ -174,6 +186,9 @@ export interface MaterialShortagePayload {
   owner: string
   remark: string
   sourceApplicationId?: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 export interface MaterialInboundPayload {
@@ -195,6 +210,9 @@ export interface WarehouseProductBatch {
   inboundAt: string
   location: string
   operator: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 export interface WarehouseProduct {
@@ -241,6 +259,12 @@ export interface WarehouseInboundApplication {
   appliedAt: string
   status: WarehouseTaskStatus
   remark: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
+  productionTaskId?: string
+  customerName?: string
+  owner?: string
 }
 
 export interface InboundConfirmPayload {
@@ -287,6 +311,9 @@ export interface WarehouseTransaction {
   operator: string
   operatedAt: string
   remark: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 export interface WarehouseTransactionQueryParams {

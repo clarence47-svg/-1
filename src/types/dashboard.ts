@@ -30,6 +30,7 @@ export interface BusinessReminder {
   owner: string
   time: string
   action: '查看' | '审批'
+  sourceLabel?: string
 }
 
 export interface DepartmentSummary {
@@ -44,6 +45,7 @@ export interface BusinessActivity {
   content: string
   time: string
   tone: 'blue' | 'green' | 'orange' | 'gray'
+  sourceLabel?: string
 }
 
 export interface DashboardResponse {

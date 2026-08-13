@@ -1,0 +1,278 @@
+.receivables-page {
+  max-width: 1680px;
+  margin: 0 auto;
+}
+
+.receivables-page-heading {
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.receivables-page-heading .ant-typography {
+  margin: 0;
+}
+
+.receivables-page-heading h3.ant-typography {
+  margin-bottom: 6px;
+  color: #182230;
+  font-size: 22px;
+}
+
+.receivables-page-heading p.ant-typography {
+  color: #7b8797;
+  font-size: 13px;
+}
+
+.receivables-stat-grid {
+  margin-bottom: 18px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.receivables-stat-card {
+  border: 1px solid #e7ecf3 !important;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(16 24 40 / 3%);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.receivables-stat-card:hover,
+.receivables-stat-card.is-active {
+  border-color: #9dbbfa !important;
+  box-shadow: 0 7px 18px rgb(36 107 253 / 10%);
+  transform: translateY(-1px);
+}
+
+.receivables-stat-card.is-active::after {
+  position: absolute;
+  right: 16px;
+  bottom: 0;
+  left: 16px;
+  height: 2px;
+  background: #246bfd;
+  border-radius: 2px 2px 0 0;
+  content: '';
+}
+
+.receivables-stat-card .ant-card-body {
+  padding: 17px 18px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.receivables-stat-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  color: #4f76b6;
+  font-size: 18px;
+  background: #edf4ff;
+  border-radius: 10px;
+}
+
+.receivables-stat-card .ant-statistic {
+  min-width: 0;
+}
+
+.receivables-stat-card .ant-statistic-title {
+  margin-bottom: 1px;
+  color: #667085;
+  font-size: 12px;
+}
+
+.receivables-stat-card .ant-statistic-content {
+  color: #182230;
+  font-size: 24px;
+  font-weight: 650;
+}
+
+.receivables-stat-card.stat-paidOrderCount .receivables-stat-icon,
+.receivables-stat-card.stat-notOverdueOrderCount .receivables-stat-icon {
+  color: #218658;
+  background: #eaf7f0;
+}
+
+.receivables-stat-card.stat-unpaidOrderCount .receivables-stat-icon,
+.receivables-stat-card.stat-partialOrderCount .receivables-stat-icon {
+  color: #a56816;
+  background: #fff7e8;
+}
+
+.receivables-stat-card.stat-overdueOrderCount .receivables-stat-icon {
+  color: #c64040;
+  background: #fff0f0;
+}
+
+.receivables-filter-card,
+.receivables-table-card {
+  border: 1px solid #e7ecf3 !important;
+  box-shadow: 0 4px 16px rgb(16 24 40 / 3%);
+}
+
+.receivables-filter-card {
+  margin-bottom: 18px;
+}
+
+.receivables-filter-card .ant-card-body {
+  padding: 18px 20px;
+}
+
+.receivables-filter-form {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.5fr) minmax(150px, 0.7fr) minmax(250px, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+}
+
+.receivables-filter-form .ant-form-item {
+  margin: 0;
+}
+
+.receivables-filter-form .ant-picker,
+.receivables-filter-form .ant-select,
+.receivables-filter-form .ant-input-affix-wrapper {
+  width: 100%;
+}
+
+.receivables-filter-actions {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.receivables-table-card .ant-card-body {
+  padding: 0;
+}
+
+.receivables-table-heading {
+  padding: 20px 22px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.receivables-table-heading .ant-typography {
+  margin: 0;
+}
+
+.receivables-table-heading h4.ant-typography {
+  color: #182230;
+  font-size: 17px;
+}
+
+.receivables-table-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.receivables-table-help {
+  color: #98a2b3;
+  font-size: 14px;
+  cursor: help;
+  transition: color 0.18s ease;
+}
+
+.receivables-table-help:hover {
+  color: #246bfd;
+}
+
+.receivables-table-count {
+  color: #7b8797;
+  font-size: 12px;
+}
+
+.receivables-table-count .anticon {
+  margin-right: 6px;
+  color: #4f76b6;
+}
+
+.receivables-order-table {
+  border-top: 1px solid #edf1f6;
+}
+
+.receivables-order-table .ant-table {
+  border-radius: 0 0 12px 12px;
+}
+
+.receivables-order-table .ant-table-thead > tr > th {
+  padding-block: 12px;
+  color: #526071;
+  font-size: 12px;
+  font-weight: 600;
+  background: #f8fafc;
+}
+
+.receivables-order-table .ant-table-tbody > tr > td {
+  padding: 11px 8px;
+  color: #475467;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.receivables-order-table .ant-table-tbody > tr:hover > td {
+  background: #fbfcfe !important;
+}
+
+.receivables-order-table .ant-table-cell-fix-left,
+.receivables-order-table .ant-table-cell-fix-right,
+.receivables-order-table .ant-table-cell-fix-start,
+.receivables-order-table .ant-table-cell-fix-end {
+  background: #fff;
+}
+
+.receivables-order-table .ant-table-tbody > tr:hover .ant-table-cell-fix-left,
+.receivables-order-table .ant-table-tbody > tr:hover .ant-table-cell-fix-right,
+.receivables-order-table .ant-table-tbody > tr:hover .ant-table-cell-fix-start,
+.receivables-order-table .ant-table-tbody > tr:hover .ant-table-cell-fix-end {
+  background: #fbfcfe !important;
+}
+
+.receivable-order-link {
+  padding: 4px 2px;
+  color: #2459b8;
+  font-size: 13px;
+  font-weight: 650;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.receivable-order-link:hover {
+  color: #1647a0;
+  background: #edf4ff;
+}
+
+.receivable-money {
+  color: #344054;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.receivable-money.is-received {
+  color: #218658;
+}
+
+.receivable-money.is-overdue {
+  color: #c64040;
+}
+
+.receivables-order-table .ant-pagination {
+  margin-inline: 22px;
+}
+
+@media (max-width: 1380px) {
+  .receivables-filter-form {
+    grid-template-columns: minmax(220px, 1.4fr) minmax(140px, 0.7fr) minmax(220px, 1fr) auto;
+  }
+}

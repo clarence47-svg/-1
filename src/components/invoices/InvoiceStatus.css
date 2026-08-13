@@ -1,0 +1,58 @@
+.invoice-status-button {
+  min-width: 70px;
+  padding: 3px 9px;
+  color: #475467;
+  font-size: 12px;
+  line-height: 20px;
+  background: #f5f6f7;
+  border: 1px solid #d9dde4;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: filter 0.18s ease, box-shadow 0.18s ease;
+}
+
+div.invoice-status-button {
+  cursor: default;
+}
+
+.invoice-status-button strong {
+  font-size: inherit;
+  font-weight: 650;
+}
+
+.invoice-status-button.has-time {
+  min-width: 94px;
+  padding: 8px 12px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  line-height: 1.25;
+  text-align: left;
+  border-radius: 9px;
+}
+
+.invoice-status-button.has-time span {
+  color: currentcolor;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.82;
+  white-space: nowrap;
+}
+
+button.invoice-status-button:hover {
+  filter: brightness(0.98);
+  box-shadow: 0 2px 7px rgb(16 24 40 / 8%);
+}
+
+.invoice-status-button.status-partial {
+  color: #9a5b13;
+  background: #fff8e6;
+  border-color: #ffe0a3;
+}
+
+.invoice-status-button.status-invoiced {
+  color: #18794e;
+  background: #eaf7f0;
+  border-color: #b9e4cc;
+}

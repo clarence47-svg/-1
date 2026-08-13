@@ -1,0 +1,458 @@
+.receivable-management-drawer .ant-drawer-header {
+  padding: 18px 22px;
+  border-bottom-color: #edf1f6;
+}
+
+.receivable-management-drawer .ant-drawer-body {
+  padding: 20px 22px;
+  background: #f6f8fb;
+}
+
+.receivable-management-drawer .ant-drawer-footer {
+  padding: 14px 22px;
+  background: #fff;
+  border-top-color: #e8edf4;
+}
+
+.receivable-drawer-content,
+.receivable-drawer-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.receivable-overview-card,
+.receivable-section-card {
+  border: 1px solid #e6ebf2 !important;
+  box-shadow: 0 4px 14px rgb(16 24 40 / 3%);
+}
+
+.receivable-overview-card .ant-card-head,
+.receivable-section-card .ant-card-head {
+  min-height: 56px;
+  padding-inline: 20px;
+  border-bottom-color: #edf1f6;
+}
+
+.receivable-overview-card .ant-card-head-title,
+.receivable-section-card .ant-card-head-title {
+  color: #253347;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.receivable-overview-card .ant-card-body {
+  padding: 18px 20px 20px;
+}
+
+.receivable-overview-top {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.receivable-overview-top > div:first-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.receivable-overview-top .ant-typography {
+  margin: 0;
+}
+
+.receivable-overview-top h4.ant-typography {
+  color: #253347;
+  font-size: 17px;
+}
+
+.receivable-overview-card .ant-descriptions {
+  padding-top: 15px;
+  border-top: 1px solid #edf1f6;
+}
+
+.receivable-overview-card .ant-descriptions-item-label {
+  color: #98a2b3;
+  font-size: 11px;
+}
+
+.receivable-overview-card .ant-descriptions-item-content {
+  color: #344054;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.receivable-amount-summary {
+  margin-top: 17px;
+  padding-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  border-top: 1px solid #edf1f6;
+}
+
+.receivable-amount-summary .ant-statistic {
+  padding: 13px 14px;
+  background: #f8fafc;
+  border: 1px solid #e8edf4;
+  border-radius: 9px;
+}
+
+.receivable-amount-summary .ant-statistic-title {
+  color: #7b8797;
+  font-size: 11px;
+}
+
+.receivable-amount-summary .ant-statistic-content {
+  color: #182230;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.receivable-amount-summary .ant-statistic:nth-child(2) .ant-statistic-content {
+  color: #218658;
+}
+
+.receivable-amount-summary .ant-statistic:nth-child(3) .ant-statistic-content {
+  color: #a56816;
+}
+
+.receivable-amount-summary .ant-statistic:nth-child(4) .ant-statistic-content {
+  color: #c64040;
+}
+
+.receivable-section-card .ant-card-body {
+  padding: 18px 20px;
+}
+
+.receivable-due-detail-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.receivable-due-detail-status,
+.receivable-due-detail-metric {
+  min-height: 94px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  background: #f8fafc;
+  border: 1px solid #e8edf4;
+  border-radius: 8px;
+}
+
+.receivable-due-detail-status > span,
+.receivable-due-detail-metric > span {
+  color: #7b8797;
+  font-size: 11px;
+}
+
+.receivable-due-detail-status > strong,
+.receivable-due-detail-metric > strong {
+  color: #253347;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.receivable-due-detail-status > small,
+.receivable-due-detail-metric > small {
+  color: #667085;
+  font-size: 11px;
+}
+
+.receivable-due-detail-status.due-not_due {
+  background: #edf6ff;
+  border-color: #c9e2fb;
+}
+
+.receivable-due-detail-status.due-due_soon {
+  background: #fff6e7;
+  border-color: #f4d59f;
+}
+
+.receivable-due-detail-status.due-overdue {
+  background: #fff0f0;
+  border-color: #f4c7c7;
+}
+
+.receivable-due-detail-status.due-not_due > strong {
+  color: #2465c7;
+}
+
+.receivable-due-detail-status.due-due_soon > strong {
+  color: #b45e13;
+}
+
+.receivable-due-detail-status.due-overdue > strong {
+  color: #cf3535;
+}
+
+.receivable-due-detail-grid {
+  margin-top: 18px;
+  padding-top: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 24px;
+  border-top: 1px solid #edf1f6;
+}
+
+.receivable-due-detail-grid h5.ant-typography {
+  margin: 0 0 15px;
+  color: #344054;
+  font-size: 13px;
+}
+
+.receivable-due-history {
+  margin: 3px 4px 0;
+}
+
+.receivable-due-history-item {
+  padding-bottom: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.receivable-due-history-item > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.receivable-due-history-item strong,
+.receivable-linked-after-sales strong {
+  color: #344054;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.receivable-due-history-item time,
+.receivable-due-history-item > span,
+.receivable-linked-after-sales span,
+.receivable-linked-after-sales small {
+  color: #7b8797;
+  font-size: 11px;
+}
+
+.receivable-linked-after-sales {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.receivable-linked-after-sales > div {
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e8edf4;
+  border-radius: 8px;
+}
+
+.receivable-linked-after-sales > div > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.receivable-linked-after-sales p {
+  margin: 7px 0 5px;
+  color: #475467;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.receivable-section-card .ant-table-thead > tr > th {
+  color: #667085;
+  font-size: 11px;
+  background: #f8fafc;
+}
+
+.receivable-section-card .ant-table-tbody > tr > td {
+  color: #475467;
+  font-size: 11px;
+}
+
+.receivable-section-card .ant-table-cell-fix-right,
+.receivable-section-card .ant-table-cell-fix-end {
+  background: #fff;
+  box-shadow: -8px 0 12px rgb(16 24 40 / 4%);
+}
+
+.receivable-section-card .ant-table-tbody > tr:hover .ant-table-cell-fix-right,
+.receivable-section-card .ant-table-tbody > tr:hover .ant-table-cell-fix-end {
+  background: #fbfcfe !important;
+}
+
+.drawer-payment-amount {
+  color: #344054;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.receivable-section-card .ant-btn-link {
+  padding-inline: 5px;
+  font-size: 11px;
+}
+
+.receivable-timeline {
+  margin: 7px 6px 0;
+}
+
+.receivable-reminder-item,
+.receivable-activity-item {
+  padding-bottom: 8px;
+  display: grid;
+  grid-template-columns: 105px 1fr;
+  gap: 14px;
+}
+
+.receivable-reminder-item time,
+.receivable-activity-item time {
+  color: #8b95a5;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.receivable-timeline-content,
+.receivable-activity-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.receivable-timeline-content strong,
+.receivable-activity-item strong {
+  color: #253347;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.receivable-timeline-content span,
+.receivable-activity-item span {
+  color: #667085;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.receivable-close-card .ant-card-body {
+  display: grid;
+  grid-template-columns: 1fr 270px;
+  align-items: center;
+  gap: 24px;
+}
+
+.receivable-close-condition {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.receivable-close-condition > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #98a2b3;
+  font-size: 13px;
+}
+
+.receivable-close-condition > div.is-complete {
+  color: #218658;
+}
+
+.receivable-close-result {
+  padding: 15px 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: #fff8e8;
+  border: 1px solid #f6d99f;
+  border-radius: 9px;
+}
+
+.receivable-close-result.is-complete {
+  background: #eaf7f0;
+  border-color: #b9e4cc;
+}
+
+.receivable-close-result span {
+  color: #8b95a5;
+  font-size: 11px;
+}
+
+.receivable-close-result strong {
+  color: #8f5a12;
+  font-size: 14px;
+}
+
+.receivable-close-result.is-complete strong {
+  color: #18794e;
+}
+
+.receivable-drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.receivable-drawer-footer .ant-typography {
+  font-size: 11px;
+}
+
+.receivable-modal-alert {
+  margin-bottom: 18px;
+}
+
+.receivable-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.receivable-confirm-descriptions {
+  margin-top: 18px;
+}
+
+.receivable-voucher-preview {
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #8ca3c4;
+  background:
+    linear-gradient(#edf2f8 1px, transparent 1px),
+    linear-gradient(90deg, #edf2f8 1px, transparent 1px),
+    #fbfcfe;
+  background-size: 24px 24px;
+  border: 1px solid #dfe6ef;
+  border-radius: 10px;
+}
+
+.receivable-voucher-preview > .anticon {
+  margin-bottom: 4px;
+  font-size: 38px;
+}
+
+.receivable-voucher-preview .ant-typography {
+  margin: 0;
+}
+
+@media (max-width: 1200px) {
+  .receivable-amount-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .receivable-due-detail-summary,
+  .receivable-due-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}

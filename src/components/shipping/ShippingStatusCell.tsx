@@ -11,7 +11,7 @@ interface ShippingStatusCellProps {
 
 export const shippingStatusLabels: Record<ShippingStatus, string> = {
   notShipped: '未发货',
-  available: '可申请',
+  available: '可发货',
   pendingApproval: '待审批',
   pendingShipment: '待发货',
   partial: '部分发货',

@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Descriptions, Drawer, Empty, Skeleton, Space, Statistic, Tabs, Tag, Timeline, Typography } from 'antd'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { getShippingOrderDetail } from '../../api/shipping'
-import type { ShipmentRecord, ShippingApplication, ShippingException, ShippingOrderListItem } from '../../types/shipping'
+import { ContractNumberLink } from '../contracts/ContractDetailDrawer'
+import type { ShipmentRecord, ShippingApplication, ShippingDrawerSection, ShippingException, ShippingOrderListItem } from '../../types/shipping'
 import { getErrorMessage } from '../../utils/error'
 import { ShippingStatusCell } from './ShippingStatusCell'
 import './ShippingManagementDrawer.css'
 
 interface ShippingManagementDrawerProps {
   orderId: string | null
+  initialSection: ShippingDrawerSection
   onClose: () => void
   onApply: (order: ShippingOrderListItem) => void
   onApprove: (application: ShippingApplication) => void
@@ -72,6 +74,7 @@ const renderShipmentCard = (record: ShipmentRecord, onReportException: () => voi
 
 export const ShippingManagementDrawer = ({
   orderId,
+  initialSection,
   onClose,
   onApply,
   onApprove,
@@ -81,6 +84,7 @@ export const ShippingManagementDrawer = ({
   onReportException,
 }: ShippingManagementDrawerProps) => {
   const { message } = App.useApp()
+  const [activeSection, setActiveSection] = useState<ShippingDrawerSection>('overview')
   const detailQuery = useQuery({
     queryKey: ['shipping', 'detail', orderId],
     queryFn: () => getShippingOrderDetail(orderId as string),
@@ -91,7 +95,37 @@ export const ShippingManagementDrawer = ({
     if (detailQuery.isError) message.error(getErrorMessage(detailQuery.error, '发货详情加载失败'))
   }, [detailQuery.error, detailQuery.isError, message])
 
+  useEffect(() => {
+    if (orderId) setActiveSection(initialSection)
+  }, [initialSection, orderId])
+
   const detail = detailQuery.data
+
+  const renderOverview = () => {
+    if (!detail?.products.length) return <Empty description="暂无成品发货数据" />
+    return (
+      <div className="shipping-product-list">
+        {detail.products.map((product) => (
+          <Card key={product.productId} className="shipping-product-card" size="small">
+            <div className="shipping-product-heading">
+              <div>
+                <Typography.Text strong>{product.productName}</Typography.Text>
+                <Typography.Text type="secondary">{product.productCode} · {product.productSpecification}</Typography.Text>
+              </div>
+              <ShippingStatusCell status={product.shippingStatus} updatedAt={product.updatedAt} compact />
+            </div>
+            <div className="shipping-product-summary">
+              <Statistic title="执行数量" value={product.executionQuantity} />
+              <Statistic title="入库数量" value={product.inboundQuantity} />
+              <Statistic title="发货数量" value={product.shippedQuantity} />
+              <Statistic title="可发货数量" value={product.availableQuantity} />
+              <Statistic title="已占用数量" value={product.reservedQuantity} />
+            </div>
+          </Card>
+        ))}
+      </div>
+    )
+  }
 
   const renderApplications = () => {
     if (!detail?.applications.length) return <Empty description="暂无出货申请" />
@@ -187,7 +221,7 @@ export const ShippingManagementDrawer = ({
     <Drawer
       open={Boolean(orderId)}
       size="large"
-      title={detail ? `${detail.orderNo} · 发货记录` : '发货记录'}
+      title={detail ? <div className="shipping-drawer-title"><span><ContractNumberLink contractNo={detail.orderNo} /><span> · 发货详情</span></span>{detail.sourceLabel && <small>{detail.sourceLabel}</small>}</div> : '发货详情'}
       onClose={onClose}
       className="shipping-management-drawer"
       footer={(
@@ -207,7 +241,7 @@ export const ShippingManagementDrawer = ({
         <div className="shipping-drawer-content">
           <Card className="shipping-overview-card" variant="borderless">
             <div className="shipping-overview-top">
-              <div><Typography.Title level={4}>{detail.productName}</Typography.Title><Typography.Text type="secondary">{detail.customerName}</Typography.Text></div>
+              <div><Typography.Title level={4}>{detail.customerName}</Typography.Title><Typography.Text type="secondary">负责人：{detail.owner} · 共 {detail.products.length} 个成品</Typography.Text></div>
               <ShippingStatusCell status={detail.shippingStatus} updatedAt={detail.updatedAt} compact />
             </div>
             {detail.hasException && <Alert type="warning" showIcon message="当前订单存在发货异常，详细处理记录请查看“异常记录”" />}
@@ -221,7 +255,10 @@ export const ShippingManagementDrawer = ({
           </Card>
           <Card className="shipping-section-card" variant="borderless">
             <Tabs
+              activeKey={activeSection}
+              onChange={(key) => setActiveSection(key as ShippingDrawerSection)}
               items={[
+                { key: 'overview', label: `成品概况 ${detail.products.length}`, children: renderOverview() },
                 { key: 'shipments', label: `发货记录 ${detail.shipmentRecords.length}`, children: renderShipments() },
                 { key: 'applications', label: `出货申请 ${detail.applications.length}`, children: renderApplications() },
                 { key: 'exceptions', label: `异常记录 ${detail.exceptions.length}`, children: renderExceptions() },

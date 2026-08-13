@@ -17,10 +17,8 @@ interface TechnicalStatusCellProps {
 const statusLabels: Record<TechnicalStatusValue, string> = {
   pending: '待确认',
   inProgress: '确认中',
-  partial: '部分完成',
-  supplement: '待补充',
+  partial: '部分确认',
   confirmed: '已确认',
-  reconfirm: '待重新确认',
 }
 
 const formatTime = (updatedAt: string | null): string =>

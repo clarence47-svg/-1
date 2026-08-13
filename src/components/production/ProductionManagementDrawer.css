@@ -451,3 +451,5 @@
     grid-template-columns: 1fr;
   }
 }
+.production-drawer-title { display: flex; flex-direction: column; gap: 2px; }
+.production-drawer-title > small { color: #8a5a1f; font-size: 10px; font-weight: 500; line-height: 1.25; }

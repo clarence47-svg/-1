@@ -1,5 +1,6 @@
 import type {
   BusinessStatusValue,
+  ContractDetail,
   OrderListItem,
   OrderStageKey,
   OrderStageSummary,
@@ -17,7 +18,7 @@ const stage = (
 export const orders: OrderListItem[] = [
   {
     id: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     customerName: '广州市星河设备有限公司',
     contractNo: 'HT202608001',
     productName: '智能装配工作台',
@@ -42,7 +43,7 @@ export const orders: OrderListItem[] = [
   },
   {
     id: 'O002',
-    orderNo: 'DD202608005',
+    orderNo: 'HT202608005',
     customerName: '佛山市华南智造有限公司',
     contractNo: 'HT202608005',
     productName: '精密控制柜',
@@ -67,7 +68,7 @@ export const orders: OrderListItem[] = [
   },
   {
     id: 'O003',
-    orderNo: 'DD202608008',
+    orderNo: 'HT202608008',
     customerName: '深圳市远拓自动化有限公司',
     contractNo: 'HT202608008',
     productName: '自动化输送单元',
@@ -92,7 +93,7 @@ export const orders: OrderListItem[] = [
   },
   {
     id: 'O004',
-    orderNo: 'DD202608012',
+    orderNo: 'HT202608012',
     customerName: '东莞市启明工业科技有限公司',
     contractNo: 'HT202608012',
     productName: '工装夹具套件',
@@ -117,7 +118,7 @@ export const orders: OrderListItem[] = [
   },
   {
     id: 'O005',
-    orderNo: 'DD202607026',
+    orderNo: 'HT202607026',
     customerName: '珠海市新锐机电有限公司',
     contractNo: 'HT202607026',
     productName: '电气控制模块',
@@ -142,7 +143,7 @@ export const orders: OrderListItem[] = [
   },
   {
     id: 'O006',
-    orderNo: 'DD202607018',
+    orderNo: 'HT202607018',
     customerName: '中山市汇达装备有限公司',
     contractNo: 'HT202607018',
     productName: '视觉检测工作站',
@@ -167,7 +168,7 @@ export const orders: OrderListItem[] = [
   },
   {
     id: 'O007',
-    orderNo: 'DD202608016',
+    orderNo: 'HT202608016',
     customerName: '惠州市科锐制造有限公司',
     contractNo: 'HT202608016',
     productName: '伺服压装设备',
@@ -192,7 +193,7 @@ export const orders: OrderListItem[] = [
   },
   {
     id: 'O008',
-    orderNo: 'DD202608021',
+    orderNo: 'HT202608021',
     customerName: '江门市恒力机械有限公司',
     contractNo: 'HT202608021',
     productName: '非标测试治具',
@@ -217,13 +218,170 @@ export const orders: OrderListItem[] = [
   },
 ]
 
+orders.forEach((order) => {
+  order.orderNo = order.contractNo
+})
+
+const contractDetails: Record<string, ContractDetail> = {
+  HT202608001: {
+    contractNo: 'HT202608001',
+    buyerName: '广州市星河设备有限公司',
+    products: [
+      { id: 'OP001-1', nameModel: '智能装配工作台 / OPM-A100', specification: '标准型', unitPrice: 1200, quantity: 80, amount: 96000 },
+      { id: 'OP001-2', nameModel: '配套控制模块 / OPM-C20', specification: '增强型', unitPrice: 1800, quantity: 20, amount: 36000 },
+    ],
+    totalPrice: 132000,
+    settlementMethod: '合同签订后预付30%，验收后付清尾款',
+    deliveryDate: '2026-08-20',
+  },
+  HT202608005: {
+    contractNo: 'HT202608005',
+    buyerName: '佛山市华南智造有限公司',
+    products: [{ id: 'OP002-1', nameModel: '精密控制柜 / CAB-80', specification: '800×600×2200mm', unitPrice: 1500, quantity: 80, amount: 120000 }],
+    totalPrice: 120000,
+    settlementMethod: '月结30天',
+    deliveryDate: '2026-08-18',
+  },
+  HT202608008: {
+    contractNo: 'HT202608008',
+    buyerName: '深圳市远拓自动化有限公司',
+    products: [{ id: 'OP003-1', nameModel: '自动化输送单元 / CONVEY-100', specification: '1000mm 模块', unitPrice: 800, quantity: 100, amount: 80000 }],
+    totalPrice: 80000,
+    settlementMethod: '预付50%，交付前付清',
+    deliveryDate: '2026-08-16',
+  },
+  HT202608012: {
+    contractNo: 'HT202608012',
+    buyerName: '东莞市启明工业科技有限公司',
+    products: [{ id: 'OP004-1', nameModel: '工装夹具套件 / TOOLING-50', specification: '定制组合', unitPrice: 900, quantity: 50, amount: 45000 }],
+    totalPrice: 45000,
+    settlementMethod: '验收合格后15日内付款',
+    deliveryDate: '2026-08-25',
+  },
+  HT202607026: {
+    contractNo: 'HT202607026',
+    buyerName: '珠海市新锐机电有限公司',
+    products: [
+      { id: 'OP005-1', nameModel: '电气控制模块 / ECM-60', specification: '标准型', unitPrice: 1500, quantity: 50, amount: 75000 },
+      { id: 'OP005-2', nameModel: '扩展控制模块 / ECM-E10', specification: '扩展型', unitPrice: 2500, quantity: 10, amount: 25000 },
+    ],
+    totalPrice: 100000,
+    settlementMethod: '货到付款',
+    deliveryDate: '2026-08-01',
+  },
+  HT202607018: {
+    contractNo: 'HT202607018',
+    buyerName: '中山市汇达装备有限公司',
+    products: [
+      { id: 'OP006-1', nameModel: '视觉检测工作站 / VISION-30', specification: '标准检测单元', unitPrice: 8000, quantity: 20, amount: 160000 },
+      { id: 'OP006-2', nameModel: '视觉检测工作站 / VISION-PRO', specification: '高精度检测单元', unitPrice: 10000, quantity: 10, amount: 100000 },
+    ],
+    totalPrice: 260000,
+    settlementMethod: '预付30%，发货前付60%，质保后付10%',
+    deliveryDate: '2026-07-30',
+  },
+  HT202608016: {
+    contractNo: 'HT202608016',
+    buyerName: '惠州市科锐制造有限公司',
+    products: [{ id: 'OP007-1', nameModel: '伺服压装设备 / SERVO-40', specification: '40kN', unitPrice: 1700, quantity: 40, amount: 68000 }],
+    totalPrice: 68000,
+    settlementMethod: '交付验收后付款',
+    deliveryDate: '2026-08-28',
+  },
+  HT202608021: {
+    contractNo: 'HT202608021',
+    buyerName: '江门市恒力机械有限公司',
+    products: [{ id: 'OP008-1', nameModel: '非标测试治具 / TEST-25', specification: '客户定制', unitPrice: 1280, quantity: 25, amount: 32000 }],
+    totalPrice: 32000,
+    settlementMethod: '合同签订后一次性付款',
+    deliveryDate: '2026-08-30',
+  },
+  HT202608025: {
+    contractNo: 'HT202608025',
+    buyerName: '佛山市联创自动化有限公司',
+    products: [{ id: 'OP025-1', nameModel: '智能检测治具 / FIXTURE-60', specification: '客户定制', unitPrice: 1500, quantity: 60, amount: 90000 }],
+    totalPrice: 90000,
+    settlementMethod: '预付30%，交付验收后付清',
+    deliveryDate: '2026-08-24',
+  },
+  HT202608028: {
+    contractNo: 'HT202608028',
+    buyerName: '深圳市拓维科技有限公司',
+    products: [{ id: 'OP028-1', nameModel: '自动锁螺丝机 / LOCK-40', specification: '四轴标准型', unitPrice: 3200, quantity: 40, amount: 128000 }],
+    totalPrice: 128000,
+    settlementMethod: '预付40%，发货前付清',
+    deliveryDate: '2026-08-22',
+  },
+  HT202608030: {
+    contractNo: 'HT202608030',
+    buyerName: '东莞市智造装备有限公司',
+    products: [
+      { id: 'OP030-1', nameModel: '高速分拣模块 / SORT-90', specification: '标准分拣单元', unitPrice: 2000, quantity: 80, amount: 160000 },
+      { id: 'OP030-2', nameModel: '视觉识别组件 / SORT-V10', specification: '高速视觉版', unitPrice: 3800, quantity: 10, amount: 38000 },
+    ],
+    totalPrice: 198000,
+    settlementMethod: '合同签订后预付50%，验收后付清',
+    deliveryDate: '2026-08-18',
+  },
+  HT202608032: {
+    contractNo: 'HT202608032',
+    buyerName: '惠州市精工制造有限公司',
+    products: [{ id: 'OP032-1', nameModel: '伺服测试平台 / SERVO-TEST-70', specification: '70工位', unitPrice: 1800, quantity: 70, amount: 126000 }],
+    totalPrice: 126000,
+    settlementMethod: '月结30天',
+    deliveryDate: '2026-08-26',
+  },
+  HT202608036: {
+    contractNo: 'HT202608036',
+    buyerName: '东莞市宏达自动化有限公司',
+    products: [{ id: 'OP036-1', nameModel: '铝型材装配平台 / FRAME-36', specification: '6063-T5 定制型', unitPrice: 2100, quantity: 36, amount: 75600 }],
+    totalPrice: 75600,
+    settlementMethod: '货到验收后付款',
+    deliveryDate: '2026-08-29',
+  },
+  HT202607011: {
+    contractNo: 'HT202607011',
+    buyerName: '深圳市鼎盛工业有限公司',
+    products: [{ id: 'OP011-1', nameModel: '高精度定位平台 / POSITION-50', specification: '重复定位精度 ±0.02mm', unitPrice: 3000, quantity: 50, amount: 150000 }],
+    totalPrice: 150000,
+    settlementMethod: '合同签订后预付30%，交付后付清',
+    deliveryDate: '2026-07-25',
+  },
+}
+
+orders.forEach((order) => {
+  const detail = contractDetails[order.contractNo]
+  if (detail) {
+    Object.assign(order, {
+      products: detail.products,
+      totalPrice: detail.totalPrice,
+      settlementMethod: detail.settlementMethod,
+    })
+  }
+})
+
+export const getContractDetailByNo = (contractNo: string): ContractDetail | undefined => {
+  const order = orders.find((item) => item.contractNo === contractNo)
+  if (order?.products?.length && order.totalPrice !== undefined && order.settlementMethod) {
+    return {
+      contractNo: order.contractNo,
+      buyerName: order.customerName,
+      products: order.products,
+      totalPrice: order.totalPrice,
+      settlementMethod: order.settlementMethod,
+      deliveryDate: order.deliveryDate,
+    }
+  }
+  return contractDetails[contractNo]
+}
+
 const createFields = (...fields: Array<[string, string]>): StageRecordField[] =>
   fields.map(([label, value]) => ({ label, value }))
 
 const o001Records: Partial<Record<OrderStageKey, StageRecordsResponse>> = {
   order: {
     orderId: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     stage: 'order',
     currentStatus: 'completed',
     records: [
@@ -243,7 +401,7 @@ const o001Records: Partial<Record<OrderStageKey, StageRecordsResponse>> = {
   },
   technical: {
     orderId: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     stage: 'technical',
     currentStatus: 'completed',
     records: [
@@ -267,7 +425,7 @@ const o001Records: Partial<Record<OrderStageKey, StageRecordsResponse>> = {
   },
   material: {
     orderId: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     stage: 'material',
     currentStatus: 'completed',
     progress: { label: '累计领料', current: '110', total: '110', suffix: '件' },
@@ -292,7 +450,7 @@ const o001Records: Partial<Record<OrderStageKey, StageRecordsResponse>> = {
   },
   production: {
     orderId: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     stage: 'production',
     currentStatus: 'partial',
     progress: { label: '累计生产', current: '80', total: '110', suffix: '件' },
@@ -317,7 +475,7 @@ const o001Records: Partial<Record<OrderStageKey, StageRecordsResponse>> = {
   },
   inbound: {
     orderId: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     stage: 'inbound',
     currentStatus: 'partial',
     progress: { label: '累计入库', current: '80', total: '110', suffix: '件' },
@@ -342,7 +500,7 @@ const o001Records: Partial<Record<OrderStageKey, StageRecordsResponse>> = {
   },
   outbound: {
     orderId: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     stage: 'outbound',
     currentStatus: 'partial',
     progress: { label: '累计发货', current: '50', total: '110', suffix: '件' },
@@ -367,7 +525,7 @@ const o001Records: Partial<Record<OrderStageKey, StageRecordsResponse>> = {
   },
   payment: {
     orderId: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     stage: 'payment',
     currentStatus: 'overdue',
     progress: { label: '累计收款', current: '90,000', total: '132,000', prefix: '¥' },
@@ -392,7 +550,7 @@ const o001Records: Partial<Record<OrderStageKey, StageRecordsResponse>> = {
   },
   invoice: {
     orderId: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     stage: 'invoice',
     currentStatus: 'pending',
     progress: { label: '累计开票', current: '0', total: '132,000', prefix: '¥' },
@@ -400,7 +558,7 @@ const o001Records: Partial<Record<OrderStageKey, StageRecordsResponse>> = {
   },
   afterSales: {
     orderId: 'O001',
-    orderNo: 'DD202608001',
+    orderNo: 'HT202608001',
     stage: 'afterSales',
     currentStatus: 'pending',
     records: [],
@@ -412,7 +570,7 @@ const customRecords: Record<string, Partial<Record<OrderStageKey, StageRecordsRe
   O005: {
     afterSales: {
       orderId: 'O005',
-      orderNo: 'DD202607026',
+      orderNo: 'HT202607026',
       stage: 'afterSales',
       currentStatus: 'partial',
       records: [
@@ -422,11 +580,53 @@ const customRecords: Record<string, Partial<Record<OrderStageKey, StageRecordsRe
           time: '2026-08-08 15:10',
           operator: '售后 · 林峰',
           status: '处理中',
+          sourceLabel: '售后返修',
           fields: createFields(['涉及数量', '3 件'], ['处理方式', '返厂退修'], ['预计完成', '2026-08-12']),
         },
       ],
     },
   },
+}
+
+export const upsertAfterSalesOrderRecord = (payload: {
+  orderId: string
+  orderNo: string
+  afterSalesId: string
+  title: string
+  time: string
+  operator: string
+  status: string
+  quantity: number
+  type: string
+  currentStatus: BusinessStatusValue
+}): void => {
+  const order = orders.find((item) => item.id === payload.orderId)
+  if (order) {
+    order.stages.afterSales = stage(payload.currentStatus, payload.time)
+    order.updatedAt = payload.time
+  }
+
+  const records = customRecords[payload.orderId]?.afterSales?.records ?? []
+  const record: StageRecordsResponse['records'][number] = {
+    id: payload.afterSalesId,
+    title: payload.title,
+    time: payload.time,
+    operator: payload.operator,
+    status: payload.status,
+    sourceLabel: payload.type.includes('补货') ? '售后补货' : '售后返修',
+    fields: createFields(['售后类型', payload.type], ['售后数量', `${payload.quantity} 件`], ['售后单号', payload.afterSalesId]),
+  }
+  const nextRecords = [record, ...records.filter((item) => item.id !== payload.afterSalesId)]
+  customRecords[payload.orderId] = {
+    ...customRecords[payload.orderId],
+    afterSales: {
+      orderId: payload.orderId,
+      orderNo: payload.orderNo,
+      stage: 'afterSales',
+      currentStatus: payload.currentStatus,
+      records: nextRecords,
+    },
+  }
 }
 
 const stageNames: Record<OrderStageKey, string> = {
@@ -536,7 +736,8 @@ export const getMockStageRecords = (
     return undefined
   }
 
-  return customRecords[orderId]?.[stageKey] ?? createDefaultStageRecords(order, stageKey)
+  const response = customRecords[orderId]?.[stageKey] ?? createDefaultStageRecords(order, stageKey)
+  return { ...response, orderNo: order.contractNo }
 }
 
 export const quantityChangesByOrder: Record<string, QuantityChangeRecord[]> = {

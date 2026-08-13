@@ -2,11 +2,9 @@ import {
   CheckCircleOutlined,
   DeleteOutlined,
   EditOutlined,
-  EyeOutlined,
-  HistoryOutlined,
+  FilePdfOutlined,
   PlusOutlined,
   UploadOutlined,
-  WarningOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -14,7 +12,6 @@ import {
   App,
   Button,
   Card,
-  Checkbox,
   Descriptions,
   Drawer,
   Empty,
@@ -23,10 +20,10 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
+  Select,
   Skeleton,
   Space,
   Table,
-  Tag,
   Timeline,
   Tooltip,
   Typography,
@@ -36,19 +33,18 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   confirmTechnicalPreparation,
   createTechnicalMaterial,
+  deleteTechnicalDrawing,
   deleteTechnicalMaterial,
   getTechnicalDrawings,
   getTechnicalMaterials,
   getTechnicalPreparationDetail,
-  getTechnicalVersions,
-  requestTechnicalSupplement,
   submitTechnicalDrawing,
   updateTechnicalMaterial,
 } from '../../api/technicalPreparations'
+import { ContractNumberLink } from '../contracts/ContractDetailDrawer'
 import type {
   DrawingPayload,
   MaterialPayload,
-  SupplementRequestPayload,
   TechnicalDrawing,
   TechnicalMaterial,
 } from '../../types/technicalPreparation'
@@ -73,13 +69,7 @@ interface MaterialMutationVariables {
 interface DrawingFormValues {
   name: string
   version: string
-  uploader: string
-  owner: string
-}
-
-interface SupplementFormValues {
-  missingItems: string[]
-  description: string
+  materialIds?: string[]
 }
 
 const drawerSectionTitles: Record<TechnicalDrawerSection, string> = {
@@ -97,17 +87,16 @@ export const TechnicalPreparationDrawer = ({
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const activeOrderId = orderId ?? ''
-  const needsMaterials = section !== 'drawings'
+  const needsMaterials = true
   const needsDrawings = section !== 'materials'
   const [materialForm] = Form.useForm<MaterialPayload>()
   const [drawingForm] = Form.useForm<DrawingFormValues>()
-  const [supplementForm] = Form.useForm<SupplementFormValues>()
   const [editingMaterial, setEditingMaterial] = useState<TechnicalMaterial | null>(null)
   const [materialModalOpen, setMaterialModalOpen] = useState(false)
-  const [drawingAction, setDrawingAction] = useState<'upload' | 'replace' | null>(null)
+  const [drawingAction, setDrawingAction] = useState<'upload' | 'update' | null>(null)
   const [replacingDrawing, setReplacingDrawing] = useState<TechnicalDrawing | null>(null)
   const [previewDrawing, setPreviewDrawing] = useState<TechnicalDrawing | null>(null)
-  const [supplementModalOpen, setSupplementModalOpen] = useState(false)
+  const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null)
 
   const detailQuery = useQuery({
     queryKey: ['technical-preparation', activeOrderId],
@@ -124,19 +113,14 @@ export const TechnicalPreparationDrawer = ({
     queryFn: () => getTechnicalDrawings(activeOrderId),
     enabled: open && Boolean(orderId) && needsDrawings,
   })
-  const versionsQuery = useQuery({
-    queryKey: ['technical-versions', activeOrderId],
-    queryFn: () => getTechnicalVersions(activeOrderId),
-    enabled: open && Boolean(orderId) && section === 'overview',
-  })
-
   const refreshTechnicalData = async (): Promise<void> => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['technical-preparations'] }),
       queryClient.invalidateQueries({ queryKey: ['technical-preparation', activeOrderId] }),
       queryClient.invalidateQueries({ queryKey: ['technical-materials', activeOrderId] }),
       queryClient.invalidateQueries({ queryKey: ['technical-drawings', activeOrderId] }),
-      queryClient.invalidateQueries({ queryKey: ['technical-versions', activeOrderId] }),
+      queryClient.invalidateQueries({ queryKey: ['production-orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['after-sales'] }),
     ])
   }
 
@@ -144,7 +128,6 @@ export const TechnicalPreparationDrawer = ({
     const failed = detailQuery.isError
       || (needsMaterials && materialsQuery.isError)
       || (needsDrawings && drawingsQuery.isError)
-      || (section === 'overview' && versionsQuery.isError)
     if (failed) {
       message.error('技术准备详情加载失败，请稍后重试')
     }
@@ -156,8 +139,36 @@ export const TechnicalPreparationDrawer = ({
     needsDrawings,
     needsMaterials,
     section,
-    versionsQuery.isError,
   ])
+
+  useEffect(() => {
+    if (!previewDrawing) {
+      setPreviewPdfUrl(null)
+      return undefined
+    }
+    const safeName = previewDrawing.name.replace(/[^\x20-\x7E]/g, '?').replace(/[()\\]/g, '\\$&')
+    const stream = `BT /F1 24 Tf 72 720 Td (${safeName}) Tj 0 -36 Td (Version: ${previewDrawing.version}) Tj ET`
+    const objects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ]
+    let pdf = '%PDF-1.4\n'
+    const offsets = [0]
+    objects.forEach((object, index) => {
+      offsets.push(pdf.length)
+      pdf += `${index + 1} 0 obj\n${object}\nendobj\n`
+    })
+    const xrefOffset = pdf.length
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+    offsets.slice(1).forEach((offset) => { pdf += `${String(offset).padStart(10, '0')} 00000 n \n` })
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`
+    const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }))
+    setPreviewPdfUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [previewDrawing])
 
   const materialMutation = useMutation({
     mutationFn: ({ materialId, payload }: MaterialMutationVariables) => materialId
@@ -182,6 +193,15 @@ export const TechnicalPreparationDrawer = ({
     onError: (error) => message.error(getErrorMessage(error, '材料删除失败')),
   })
 
+  const deleteDrawingMutation = useMutation({
+    mutationFn: deleteTechnicalDrawing,
+    onSuccess: async () => {
+      message.success('图纸已删除')
+      await refreshTechnicalData()
+    },
+    onError: (error) => message.error(getErrorMessage(error, '图纸删除失败')),
+  })
+
   const confirmMaterialsMutation = useMutation({
     mutationFn: async () => {
       await Promise.all((materialsQuery.data ?? []).map((material) =>
@@ -199,7 +219,7 @@ export const TechnicalPreparationDrawer = ({
     onSuccess: async (_, payload) => {
       const successText = payload.action === 'confirm'
         ? '图纸已确认'
-        : payload.action === 'replace' ? '图纸已替换' : '图纸已上传'
+        : payload.action === 'update' ? '图纸已修改' : '图纸已上传'
       message.success(successText)
       setDrawingAction(null)
       setReplacingDrawing(null)
@@ -209,24 +229,22 @@ export const TechnicalPreparationDrawer = ({
     onError: (error) => message.error(getErrorMessage(error, '图纸操作失败')),
   })
 
-  const supplementMutation = useMutation({
-    mutationFn: (values: SupplementFormValues) => {
-      const payload: SupplementRequestPayload = values
-      return requestTechnicalSupplement(activeOrderId, payload)
+  const confirmDrawingsMutation = useMutation({
+    mutationFn: async () => {
+      await Promise.all((drawingsQuery.data ?? []).map((drawing) =>
+        submitTechnicalDrawing(activeOrderId, { action: 'confirm', drawingId: drawing.id })))
     },
     onSuccess: async () => {
-      message.success('补充资料要求已提交')
-      setSupplementModalOpen(false)
-      supplementForm.resetFields()
+      message.success('图纸已全部确认')
       await refreshTechnicalData()
     },
-    onError: (error) => message.error(getErrorMessage(error, '提交补充要求失败')),
+    onError: (error) => message.error(getErrorMessage(error, '图纸确认失败')),
   })
 
   const confirmMutation = useMutation({
     mutationFn: () => confirmTechnicalPreparation(activeOrderId),
-    onSuccess: async (response) => {
-      message.success(`技术确认完成，已生成 ${response.version.version}`)
+    onSuccess: async () => {
+      message.success('技术准备已确认，订单已进入生产管理')
       await refreshTechnicalData()
     },
     onError: (error) => message.error(getErrorMessage(error, '技术确认失败')),
@@ -252,20 +270,18 @@ export const TechnicalPreparationDrawer = ({
   }
 
   const openDrawingModal = (drawing?: TechnicalDrawing): void => {
-    setDrawingAction(drawing ? 'replace' : 'upload')
+    setDrawingAction(drawing ? 'update' : 'upload')
     setReplacingDrawing(drawing ?? null)
     if (drawing) {
       drawingForm.setFieldsValue({
         name: drawing.name,
         version: drawing.version,
-        uploader: drawing.uploader,
-        owner: drawing.owner,
+        materialIds: drawing.materialIds ?? [],
       })
     } else {
       drawingForm.resetFields()
       drawingForm.setFieldsValue({
-        uploader: detailQuery.data?.owner ?? '张工',
-        owner: detailQuery.data?.owner ?? '张工',
+        materialIds: [],
       })
     }
   }
@@ -277,14 +293,6 @@ export const TechnicalPreparationDrawer = ({
     { title: '需求数量', dataIndex: 'requiredQuantity', key: 'requiredQuantity', width: 82, align: 'center' },
     { title: '备注', dataIndex: 'remark', key: 'remark', width: 130, ellipsis: true },
     { title: '负责人', dataIndex: 'owner', key: 'owner', width: 82, align: 'center' },
-    {
-      title: '确认状态',
-      key: 'status',
-      width: 116,
-      render: (_, material) => (
-        <TechnicalStatusCell compact status={material.status} updatedAt={material.updatedAt} />
-      ),
-    },
     {
       title: '操作',
       key: 'action',
@@ -310,38 +318,22 @@ export const TechnicalPreparationDrawer = ({
   ]
 
   const drawingColumns: ColumnsType<TechnicalDrawing> = [
-    { title: '图纸名称', dataIndex: 'name', key: 'name', width: 180, ellipsis: true },
+    { title: '图纸名称', dataIndex: 'name', key: 'name', width: 200, ellipsis: true, render: (name: string, drawing) => <button type="button" className="technical-drawing-link" onClick={() => setPreviewDrawing(drawing)}><FilePdfOutlined />{name}</button> },
     { title: '版本', dataIndex: 'version', key: 'version', width: 76, align: 'center' },
     { title: '上传时间', dataIndex: 'uploadedAt', key: 'uploadedAt', width: 132, align: 'center' },
-    { title: '上传人', dataIndex: 'uploader', key: 'uploader', width: 82, align: 'center' },
+    { title: '关联材料', key: 'materials', width: 180, ellipsis: true, render: (_, drawing) => (drawing.materialIds ?? []).map((materialId) => materialsQuery.data?.find((material) => material.id === materialId)?.name).filter(Boolean).join('、') || '未关联' },
     { title: '负责人', dataIndex: 'owner', key: 'owner', width: 82, align: 'center' },
-    {
-      title: '确认状态',
-      key: 'status',
-      width: 116,
-      render: (_, drawing) => (
-        <TechnicalStatusCell compact status={drawing.status} updatedAt={drawing.uploadedAt} />
-      ),
-    },
     {
       title: '操作',
       key: 'action',
-      width: 206,
+      width: 150,
       fixed: 'right',
       render: (_, drawing) => (
         <Space size={2}>
-          <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setPreviewDrawing(drawing)}>
-            预览
-          </Button>
-          <Button type="link" size="small" onClick={() => openDrawingModal(drawing)}>替换</Button>
-          <Button
-            type="link"
-            size="small"
-            disabled={drawing.status === 'confirmed'}
-            onClick={() => drawingMutation.mutate({ action: 'confirm', drawingId: drawing.id })}
-          >
-            确认
-          </Button>
+          <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openDrawingModal(drawing)}>修改</Button>
+          <Popconfirm title="确认删除该图纸？" description="删除后需要重新确认图纸。" okText="删除" cancelText="取消" onConfirm={() => deleteDrawingMutation.mutate(drawing.id)}>
+            <Button type="link" danger size="small" icon={<DeleteOutlined />}>删除</Button>
+          </Popconfirm>
         </Space>
       ),
     },
@@ -350,7 +342,7 @@ export const TechnicalPreparationDrawer = ({
   const canConfirm = useMemo(() => {
     const materials = materialsQuery.data ?? []
     const drawings = drawingsQuery.data ?? []
-    return detailQuery.data?.status !== 'confirmed'
+    return detailQuery.data?.status === 'inProgress'
       && materials.length > 0
       && materials.every((material) => material.status === 'confirmed')
       && drawings.length > 0
@@ -361,17 +353,15 @@ export const TechnicalPreparationDrawer = ({
   const isLoading = detailQuery.isLoading
     || (needsMaterials && materialsQuery.isLoading)
     || (needsDrawings && drawingsQuery.isLoading)
-    || (section === 'overview' && versionsQuery.isLoading)
-  const versions = [...(versionsQuery.data ?? [])].reverse()
+
 
   const materialSection = detail ? (
     <Card
       className="technical-section-card"
       variant="borderless"
-      title="1. 原材料"
+      title="原材料"
       extra={(
         <Space size={14}>
-          <span className="technical-section-owner">负责人：{detail.owner}</span>
           <Button icon={<PlusOutlined />} onClick={() => openMaterialModal()}>新增材料</Button>
           <Button
             type="primary"
@@ -391,7 +381,7 @@ export const TechnicalPreparationDrawer = ({
         columns={materialColumns}
         dataSource={materialsQuery.data ?? []}
         pagination={false}
-        scroll={{ x: 980 }}
+        scroll={{ x: 800 }}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无材料，请新增" /> }}
       />
     </Card>
@@ -401,11 +391,11 @@ export const TechnicalPreparationDrawer = ({
     <Card
       className="technical-section-card"
       variant="borderless"
-      title="1. 图纸"
+      title="图纸"
       extra={(
         <Space size={14}>
-          <span className="technical-section-owner">负责人：{detail.owner}</span>
           <Button icon={<UploadOutlined />} onClick={() => openDrawingModal()}>上传图纸</Button>
+          <Button type="primary" ghost disabled={!drawingsQuery.data?.length} loading={confirmDrawingsMutation.isPending} onClick={() => confirmDrawingsMutation.mutate()}>确认图纸</Button>
         </Space>
       )}
     >
@@ -415,7 +405,7 @@ export const TechnicalPreparationDrawer = ({
         columns={drawingColumns}
         dataSource={drawingsQuery.data ?? []}
         pagination={false}
-        scroll={{ x: 1040 }}
+        scroll={{ x: 820 }}
         locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无图纸，请上传" /> }}
       />
     </Card>
@@ -425,24 +415,17 @@ export const TechnicalPreparationDrawer = ({
     <>
       <Drawer
         open={open}
-        width={section === 'overview' ? 860 : 980}
+        size={section === 'overview' ? 860 : 980}
         onClose={onClose}
         className="technical-preparation-drawer"
-        title={detail ? `${detail.orderNo} · ${drawerSectionTitles[section]}` : drawerSectionTitles[section]}
+        title={detail ? <div className="technical-drawer-title"><span><ContractNumberLink contractNo={detail.orderNo} /><span> · {drawerSectionTitles[section]}</span></span>{detail.sourceLabel && <small>{detail.sourceLabel}</small>}</div> : drawerSectionTitles[section]}
         destroyOnHidden
-        footer={section === 'overview' && detail ? (
+        footer={section === 'overview' && detail?.status === 'inProgress' ? (
           <div className="technical-drawer-footer">
             <Typography.Text type="secondary">
               当前状态：{getTechnicalStatusLabel(detail.status)}
             </Typography.Text>
             <Space>
-              <Button
-                danger
-                icon={<WarningOutlined />}
-                onClick={() => setSupplementModalOpen(true)}
-              >
-                要求补充资料
-              </Button>
               <Tooltip title={canConfirm ? '' : '请先确认原材料和图纸'}>
                 <span>
                   <Button
@@ -467,15 +450,6 @@ export const TechnicalPreparationDrawer = ({
           </div>
         ) : section === 'materials' ? materialSection : section === 'drawings' ? drawingSection : (
           <div className="technical-drawer-content">
-            {detail.status === 'reconfirm' && (
-              <Alert
-                showIcon
-                type="warning"
-                message="技术资料发生变更，当前版本需重新确认"
-                description={`已确认版本 ${detail.technicalVersion ?? '-'} 保留不变，重新确认后将生成下一版本。`}
-              />
-            )}
-
             <Card className="technical-overview-card" variant="borderless">
               <div className="technical-overview-top">
                 <div>
@@ -486,15 +460,12 @@ export const TechnicalPreparationDrawer = ({
                     updatedAt={detail.activities[0]?.time ?? null}
                   />
                 </div>
-                <Tag color="blue">技术版本 {detail.technicalVersion ?? '未生成'}</Tag>
               </div>
-              <Descriptions column={3} size="small" colon={false}>
+              <Descriptions column={2} size="small" colon={false}>
                 <Descriptions.Item label="产品">{detail.productName}</Descriptions.Item>
                 <Descriptions.Item label="合同数量">{detail.contractQuantity}</Descriptions.Item>
                 <Descriptions.Item label="执行数量">{detail.executionQuantity}</Descriptions.Item>
                 <Descriptions.Item label="技术负责人">{detail.owner}</Descriptions.Item>
-                <Descriptions.Item label="材料版本">{detail.materialVersion}</Descriptions.Item>
-                <Descriptions.Item label="图纸版本">{detail.drawingVersion}</Descriptions.Item>
               </Descriptions>
             </Card>
 
@@ -515,30 +486,11 @@ export const TechnicalPreparationDrawer = ({
               </Card>
             </div>
 
-            <Card className="technical-section-card" variant="borderless" title={<><HistoryOutlined /> 技术版本</>}>
-              {versions.length ? (
-                <div className="technical-version-list">
-                  {versions.map((version) => (
-                    <div className="technical-version-item" key={version.id}>
-                      <div>
-                        <Tag color="blue">{version.version}</Tag>
-                        <Typography.Text strong>{version.confirmedBy}</Typography.Text>
-                        <Typography.Text type="secondary">{version.confirmedAt}</Typography.Text>
-                      </div>
-                      <Typography.Text type="secondary">
-                        材料 {version.materialVersion} · 图纸 {version.drawingVersion}
-                      </Typography.Text>
-                    </div>
-                  ))}
-                </div>
-              ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="尚未生成技术版本" />}
-            </Card>
-
             <Card className="technical-section-card" variant="borderless" title="操作记录">
               <Timeline
                 items={detail.activities.map((activity) => ({
                   color: 'blue',
-                  children: (
+                  content: (
                     <div className="technical-activity-item">
                       <Typography.Text type="secondary">{activity.time.slice(5)}</Typography.Text>
                       <Typography.Text>{activity.operator} · {activity.content}</Typography.Text>
@@ -591,8 +543,8 @@ export const TechnicalPreparationDrawer = ({
 
       <Modal
         open={Boolean(drawingAction)}
-        title={drawingAction === 'replace' ? '替换图纸' : '上传图纸'}
-        okText={drawingAction === 'replace' ? '确认替换' : '确认上传'}
+        title={drawingAction === 'update' ? '修改图纸' : '上传图纸'}
+        okText={drawingAction === 'update' ? '确认修改' : '确认上传'}
         cancelText="取消"
         confirmLoading={drawingMutation.isPending}
         onCancel={() => setDrawingAction(null)}
@@ -603,7 +555,7 @@ export const TechnicalPreparationDrawer = ({
           showIcon
           type="info"
           message="当前使用 Mock 上传"
-          description="填写文件名和版本即可模拟图纸上传，后续可直接替换为真实文件接口。"
+          description="填写文件名和版本即可模拟图纸上传，后续可接入真实文件接口。"
           className="technical-modal-alert"
         />
         <Form<DrawingFormValues>
@@ -621,62 +573,22 @@ export const TechnicalPreparationDrawer = ({
           <Form.Item label="图纸版本" name="version" rules={[{ required: true, message: '请输入图纸版本' }]}>
             <Input placeholder="例如：D2.0" />
           </Form.Item>
-          <div className="technical-modal-grid">
-            <Form.Item label="上传人" name="uploader" rules={[{ required: true, message: '请输入上传人' }]}>
-              <Input />
-            </Form.Item>
-            <Form.Item label="负责人" name="owner" rules={[{ required: true, message: '请输入负责人' }]}>
-              <Input />
-            </Form.Item>
-          </div>
+          <Form.Item label="关联材料" name="materialIds">
+            <Select mode="multiple" allowClear placeholder="可选，关联本订单原材料" options={(materialsQuery.data ?? []).map((material) => ({ value: material.id, label: `${material.name} · ${material.specification}` }))} />
+          </Form.Item>
         </Form>
       </Modal>
 
       <Modal
         open={Boolean(previewDrawing)}
         title={previewDrawing?.name}
+        width={860}
         footer={<Button onClick={() => setPreviewDrawing(null)}>关闭</Button>}
         onCancel={() => setPreviewDrawing(null)}
       >
-        <div className="drawing-preview-placeholder">
-          <EyeOutlined />
-          <Typography.Title level={5}>图纸预览占位</Typography.Title>
-          <Typography.Text type="secondary">
-            {previewDrawing?.version} · 负责人 {previewDrawing?.owner}
-          </Typography.Text>
-        </div>
+        {previewPdfUrl && <iframe className="technical-pdf-preview" src={previewPdfUrl} title={previewDrawing?.name ?? '图纸 PDF'} />}
       </Modal>
 
-      <Modal
-        open={supplementModalOpen}
-        title="要求补充资料"
-        okText="提交要求"
-        cancelText="取消"
-        confirmLoading={supplementMutation.isPending}
-        onCancel={() => setSupplementModalOpen(false)}
-        onOk={() => supplementForm.submit()}
-        destroyOnHidden
-      >
-        <Form<SupplementFormValues>
-          form={supplementForm}
-          layout="vertical"
-          onFinish={(values) => supplementMutation.mutate(values)}
-        >
-          <Form.Item
-            label="缺少内容"
-            name="missingItems"
-            rules={[{ required: true, message: '请至少选择一项缺少内容' }]}
-          >
-            <Checkbox.Group
-              className="supplement-checkbox-group"
-              options={['图纸', '原材料信息', '其他']}
-            />
-          </Form.Item>
-          <Form.Item label="补充说明" name="description">
-            <Input.TextArea rows={4} placeholder="说明需要补充或修订的具体内容" />
-          </Form.Item>
-        </Form>
-      </Modal>
     </>
   )
 }

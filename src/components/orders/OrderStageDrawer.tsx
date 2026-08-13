@@ -1,4 +1,4 @@
-import { App, Drawer, Empty, Skeleton, Tag, Typography } from 'antd'
+import { App, Drawer, Empty, Skeleton, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { getOrderStageRecords } from '../../api/orders'
@@ -7,7 +7,6 @@ import { getErrorMessage } from '../../utils/error'
 import {
   BusinessStatus,
   businessStageNames,
-  getBusinessStatusLabel,
 } from '../BusinessStatus'
 
 interface OrderStageDrawerProps {
@@ -37,7 +36,7 @@ export const OrderStageDrawer = ({
   }, [message, stageQuery.error, stageQuery.isError])
 
   const title = order && stage
-    ? `${order.orderNo} · ${businessStageNames[stage]}记录`
+    ? `${businessStageNames[stage]}记录`
     : '业务记录'
 
   const stageSummary = order && stage ? order.stages[stage] : null
@@ -50,23 +49,6 @@ export const OrderStageDrawer = ({
       title={title}
       className="order-detail-drawer"
     >
-      {stageSummary && stage && (
-        <div className="drawer-status-summary">
-          <div>
-            <Typography.Text type="secondary">当前状态</Typography.Text>
-            <Typography.Title level={5}>
-              {getBusinessStatusLabel(stage, stageSummary.status)}
-            </Typography.Title>
-          </div>
-          <BusinessStatus
-            stage={stage}
-            status={stageSummary.status}
-            updatedAt={stageSummary.updatedAt}
-            compact
-          />
-        </div>
-      )}
-
       {stageQuery.isLoading && (
         <div className="drawer-loading">
           <Skeleton active paragraph={{ rows: 2 }} />
@@ -100,18 +82,18 @@ export const OrderStageDrawer = ({
               <div className="record-card-heading">
                 <div>
                   <Typography.Title level={5}>{record.title}</Typography.Title>
-                  <Typography.Text type="secondary">{record.time}</Typography.Text>
+                  {stage !== 'order' && <Typography.Text type="secondary">{record.time}</Typography.Text>}
                 </div>
-                <Tag
-                  color={record.status.includes('逾期')
-                    ? 'error'
-                    : record.status.includes('中')
-                      ? 'gold'
-                      : 'success'}
-                >
-                  {record.status}
-                </Tag>
+                {stageSummary && stage && (
+                  <BusinessStatus
+                    stage={stage}
+                    status={stageSummary.status}
+                    updatedAt={record.time}
+                    compact
+                  />
+                )}
               </div>
+              {record.sourceLabel && <div className="order-stage-source-label">{record.sourceLabel}</div>}
               <div className="record-fields">
                 {record.fields.map((field) => (
                   <div className="record-field" key={`${record.id}-${field.label}`}>

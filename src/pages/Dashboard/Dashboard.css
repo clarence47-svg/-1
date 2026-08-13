@@ -213,7 +213,6 @@
 }
 
 .clickable-table-row {
-  cursor: pointer;
   transition: background 0.18s ease;
 }
 
@@ -221,6 +220,21 @@
   color: #2459b8;
   font-size: 13px;
   font-weight: 600;
+}
+
+.dashboard-order-source {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.dashboard-order-source small {
+  color: #8a5a1f;
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .reminder-content {

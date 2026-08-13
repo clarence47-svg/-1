@@ -57,6 +57,7 @@ import {
   getTechnicalMaterials,
   getTechnicalPreparationDetail,
 } from '../../api/technicalPreparations'
+import { ContractNumberLink } from '../contracts/ContractDetailDrawer'
 import type {
   InboundApplication,
   InboundApplicationPayload,
@@ -530,6 +531,7 @@ export const ProductionManagementDrawer = ({
       title: '操作',
       key: 'action',
       width: 136,
+      fixed: 'right',
       align: 'center',
       render: (_, drawing) => (
         <Space size={2}>
@@ -779,8 +781,8 @@ export const ProductionManagementDrawer = ({
 
   const technicalContent = technicalDetailQuery.data ? (
     <div className="production-drawer-content">
-      {technicalDetailQuery.data.status === 'reconfirm' && (
-        <Alert showIcon type="warning" message="等待技术重新确认" description="生产管理仅只读展示，技术资料请在技术准备页面处理。" />
+      {technicalDetailQuery.data.status !== 'confirmed' && (
+        <Alert showIcon type="warning" message="等待技术确认" description="生产管理仅只读展示，技术资料请在技术准备页面处理。" />
       )}
       <Card className="production-drawer-card production-overview-card" variant="borderless">
         <div className="production-overview-heading">
@@ -789,7 +791,7 @@ export const ProductionManagementDrawer = ({
             <Typography.Title level={4}>{technicalDetailQuery.data.productName}</Typography.Title>
           </div>
           <Tag color={technicalDetailQuery.data.status === 'confirmed' ? 'green' : 'red'}>
-            {technicalDetailQuery.data.status === 'confirmed' ? '已确认' : '待重新确认'}
+            {technicalDetailQuery.data.status === 'confirmed' ? '已确认' : '待确认'}
           </Tag>
         </div>
       </Card>
@@ -995,7 +997,7 @@ export const ProductionManagementDrawer = ({
         onClose={onClose}
         destroyOnHidden
         className="production-management-drawer"
-        title={order ? `${order.orderNo} · ${drawerTitles[section]}` : drawerTitles[section]}
+        title={order ? <div className="production-drawer-title"><span><ContractNumberLink contractNo={order.orderNo} /><span> · {drawerTitles[section]}</span></span>{order.sourceLabel && <small>{order.sourceLabel}</small>}</div> : drawerTitles[section]}
       >
         {isSectionLoading || !detail ? (
           <div className="production-drawer-loading"><Skeleton active paragraph={{ rows: 5 }} /><Skeleton active paragraph={{ rows: 7 }} /></div>

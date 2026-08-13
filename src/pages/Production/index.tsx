@@ -4,10 +4,10 @@ import {
   InboxOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
+  QuestionCircleOutlined,
   SearchOutlined,
-  WarningOutlined,
 } from '@ant-design/icons'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
   Button,
@@ -16,22 +16,26 @@ import {
   Form,
   Input,
   Statistic,
+  Space,
   Table,
+  Tooltip,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useEffect, useState } from 'react'
-import { getProductionOrders } from '../../api/production'
+import { getProductionOrders, rejectProductionStage } from '../../api/production'
 import {
   ProductionManagementDrawer,
   type ProductionDrawerSection,
 } from '../../components/production/ProductionManagementDrawer'
 import { ProductionOverallStatus } from '../../components/production/ProductionOverallStatus'
 import { ProductionStatusCell } from '../../components/production/ProductionStatusCell'
+import { ContractNumberLink } from '../../components/contracts/ContractDetailDrawer'
 import type {
   ProductionFilterKey,
   ProductionOrderListItem,
   ProductionOrdersQueryParams,
+  ProductionRejectStage,
 } from '../../types/production'
 import { getErrorMessage } from '../../utils/error'
 import './Production.css'
@@ -56,18 +60,33 @@ const filterCards = [
   { key: 'pendingMaterial', label: '待领料', icon: <PauseCircleOutlined /> },
   { key: 'producing', label: '生产中', icon: <PlayCircleOutlined /> },
   { key: 'pendingInbound', label: '待入库', icon: <InboxOutlined /> },
-  { key: 'exception', label: '异常 / 返工', icon: <WarningOutlined /> },
   { key: 'completed', label: '生产完成', icon: <CheckCircleOutlined /> },
 ] as const
 
 export const ProductionPage = () => {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
+  const queryClient = useQueryClient()
   const [form] = Form.useForm<ProductionFilterValues>()
   const [filters, setFilters] = useState<ProductionOrdersQueryParams>({ category: 'all', page: 1, pageSize })
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer | null>(null)
   const ordersQuery = useQuery({
     queryKey: ['production-orders', filters],
     queryFn: () => getProductionOrders(filters),
+  })
+  const rejectMutation = useMutation({
+    mutationFn: ({ order, stage }: { order: ProductionOrderListItem; stage: ProductionRejectStage }) =>
+      rejectProductionStage(order.id, {
+        stage,
+        reason: stage === 'material' ? '返回上一阶段技术确认' : '当前阶段审批驳回',
+      }),
+    onSuccess: async (_, variables) => {
+      const successText = variables.stage === 'material'
+        ? '已驳回并返回技术确认'
+        : variables.stage === 'production' ? '已驳回当前生产阶段' : '已驳回入库申请'
+      message.success(successText)
+      await queryClient.invalidateQueries({ queryKey: ['production-orders'] })
+    },
+    onError: (error) => message.error(getErrorMessage(error, '驳回失败')),
   })
 
   useEffect(() => {
@@ -77,8 +96,15 @@ export const ProductionPage = () => {
   }, [message, ordersQuery.error, ordersQuery.isError])
 
   const selectCategory = (category: ProductionFilterKey): void => {
-    setFilters((current) => ({ ...current, category, page: 1 }))
+    setFilters((current) => ({
+      ...current,
+      category: current.category === category ? 'all' : category,
+      page: 1,
+    }))
   }
+
+  const activeCategoryLabel = filterCards.find((card) => card.key === filters.category)?.label
+  const tableTitle = activeCategoryLabel ? `${activeCategoryLabel}生产订单状态` : '生产订单状态'
 
   const submitFilters = (values: ProductionFilterValues): void => {
     setFilters((current) => ({
@@ -99,13 +125,37 @@ export const ProductionPage = () => {
     setActiveDrawer({ order, section })
   }
 
+  const rejectOrder = (order: ProductionOrderListItem, stage: ProductionRejectStage): void => {
+    const stageLabel = stage === 'material' ? '待领料' : stage === 'production' ? '生产中' : '待入库'
+    modal.confirm({
+      title: `确认驳回${stageLabel}状态？`,
+      content: stage === 'material'
+        ? `${order.orderNo} 将返回上一阶段技术确认。`
+        : `${order.orderNo} 的现有业务记录会保留。`,
+      okText: '确认驳回',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: () => rejectMutation.mutateAsync({ order, stage }),
+    })
+  }
+
+  const getRejectStage = (order: ProductionOrderListItem): ProductionRejectStage => {
+    if (filters.category === 'producing') return 'production'
+    if (filters.category === 'pendingInbound') return 'inbound'
+    if (filters.category === 'pendingMaterial') return 'material'
+    if (order.material.status !== 'completed') return 'material'
+    if (order.production.status !== 'completed') return 'production'
+    return 'inbound'
+  }
+
   const columns: ColumnsType<ProductionOrderListItem> = [
     {
-      title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 150, fixed: 'left', align: 'center',
+      title: '合同编号', dataIndex: 'orderNo', key: 'orderNo', width: 150, fixed: 'left', align: 'center',
       render: (orderNo: string, order) => (
-        <button type="button" className="production-order-link" onClick={() => openDrawer(order, 'overview')}>
-          {orderNo}
-        </button>
+        <div className="production-order-source">
+          <ContractNumberLink contractNo={orderNo} className="production-order-link" />
+          {order.sourceLabel && <span>{order.sourceLabel}</span>}
+        </div>
       ),
     },
     {
@@ -153,12 +203,25 @@ export const ProductionPage = () => {
       render: (_, order) => <ProductionStatusCell kind="exception" status={order.exception.status} updatedAt={order.exception.updatedAt} onClick={() => openDrawer(order, 'exception')} />,
     },
     {
-      title: '操作', key: 'action', width: 118, fixed: 'right', align: 'center',
-      render: (_, order) => (
-        <Button type="link" size="small" icon={<InboxOutlined />} onClick={() => openDrawer(order, 'inbound')}>
-          申请入库
-        </Button>
-      ),
+      title: '操作', key: 'action', width: 150, fixed: 'right', align: 'center',
+      render: (_, order) => {
+        if (filters.category === 'completed') return <span className="production-empty-action">-</span>
+        const canInbound = filters.category === 'producing'
+          || filters.category === 'pendingInbound'
+          || (filters.category === 'all' && order.production.status !== 'pending' && order.inbound.status !== 'applied')
+        return (
+          <Space size={4}>
+            <Button type="link" danger size="small" onClick={() => rejectOrder(order, getRejectStage(order))}>
+              驳回
+            </Button>
+            {canInbound && (
+              <Button type="link" size="small" onClick={() => openDrawer(order, 'inbound')}>
+                入库
+              </Button>
+            )}
+          </Space>
+        )
+      },
     },
   ]
 
@@ -187,7 +250,7 @@ export const ProductionPage = () => {
 
       <Card className="production-filter-card" variant="borderless">
         <Form<ProductionFilterValues> form={form} className="production-filter-form" onFinish={submitFilters}>
-          <Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索订单号 / 产品" /></Form.Item>
+          <Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索合同编号 / 产品" /></Form.Item>
           <Form.Item name="dateRange"><DatePicker.RangePicker placeholder={['开始日期', '结束日期']} /></Form.Item>
           <div className="production-filter-actions"><Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button><Button onClick={resetFilters}>重置</Button></div>
         </Form>
@@ -195,7 +258,12 @@ export const ProductionPage = () => {
 
       <Card className="production-table-card" variant="borderless">
         <div className="production-table-heading">
-          <div><Typography.Title level={4}>生产订单状态</Typography.Title><Typography.Text type="secondary">点击状态查看完整历史，主表只保留当前汇总状态</Typography.Text></div>
+          <div className="production-table-title-row">
+            <Typography.Title level={4}>{tableTitle}</Typography.Title>
+            <Tooltip title="点击状态查看完整历史，主表只保留当前汇总状态">
+              <QuestionCircleOutlined className="production-table-help" aria-label="查看表格说明" />
+            </Tooltip>
+          </div>
           <div className="production-order-count"><FileSearchOutlined /><span>共 {ordersQuery.data?.total ?? 0} 个订单</span></div>
         </div>
         <Table<ProductionOrderListItem>

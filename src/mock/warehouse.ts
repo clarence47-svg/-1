@@ -25,6 +25,13 @@ import type {
   WarehouseTaskStatus,
   WarehouseTransaction,
 } from '../types/warehouse'
+import {
+  emitAfterSalesInboundCompleted,
+  emitAfterSalesMaterialDispatched,
+  getAfterSalesSourceLabel,
+  onAfterSalesMaterialApplication,
+} from './afterSalesWorkflow'
+import { emitWarehouseProductionRejected } from './productionWorkflow'
 
 interface MaterialState extends WarehouseMaterial {
   batches: WarehouseMaterialBatch[]
@@ -67,6 +74,9 @@ interface FinishedProductShipmentPayload {
   operator: string
   operatedAt: string
   remark: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 interface AdjustmentTaskState {
@@ -131,22 +141,22 @@ const productStates: ProductState[] = [
     id: 'PROD001', code: 'P001', name: '智能装配工作台', specification: 'OPM-A100',
     totalQuantity: 70, availableQuantity: 55, reservedQuantity: 15, latestInboundAt: '2026-08-09 15:20', status: 'sufficient', updatedAt: '2026-08-09 16:40', latestOperationType: 'productOutbound', latestOperationAt: '2026-08-09 16:40',
     batches: [
-      { id: 'PB001', productionOrderNo: 'DD202608001', productionBatchNo: 'P001', technicalVersion: 'V2', inboundQuantity: 30, remainingQuantity: 20, inboundAt: '2026-08-06 10:20', location: 'F-01-01', operator: '李四' },
-      { id: 'PB002', productionOrderNo: 'DD202608001', productionBatchNo: 'P002', technicalVersion: 'V2', inboundQuantity: 50, remainingQuantity: 50, inboundAt: '2026-08-09 15:20', location: 'F-01-02', operator: '黄静' },
+      { id: 'PB001', productionOrderNo: 'HT202608001', productionBatchNo: 'P001', technicalVersion: 'V2', inboundQuantity: 30, remainingQuantity: 20, inboundAt: '2026-08-06 10:20', location: 'F-01-01', operator: '李四' },
+      { id: 'PB002', productionOrderNo: 'HT202608001', productionBatchNo: 'P002', technicalVersion: 'V2', inboundQuantity: 50, remainingQuantity: 50, inboundAt: '2026-08-09 15:20', location: 'F-01-02', operator: '黄静' },
     ],
   },
   {
     id: 'PROD002', code: 'P002', name: '高速分拣模块', specification: 'SORT-90',
     totalQuantity: 50, availableQuantity: 30, reservedQuantity: 20, latestInboundAt: '2026-08-09 16:10', status: 'sufficient', updatedAt: '2026-08-09 16:10', latestOperationType: 'productInbound', latestOperationAt: '2026-08-09 16:10',
     batches: [
-      { id: 'PB003', productionOrderNo: 'DD202608030', productionBatchNo: 'P001', technicalVersion: 'V1', inboundQuantity: 50, remainingQuantity: 50, inboundAt: '2026-08-09 16:10', location: 'F-02-01', operator: '黄静' },
+      { id: 'PB003', productionOrderNo: 'HT202608030', productionBatchNo: 'P001', technicalVersion: 'V1', inboundQuantity: 50, remainingQuantity: 50, inboundAt: '2026-08-09 16:10', location: 'F-02-01', operator: '黄静' },
     ],
   },
   {
     id: 'PROD003', code: 'P003', name: '视觉检测工作站', specification: 'VISION-30',
     totalQuantity: 18, availableQuantity: 18, reservedQuantity: 0, latestInboundAt: '2026-08-07 09:40', status: 'sufficient', updatedAt: '2026-08-07 09:40', latestOperationType: 'productInbound', latestOperationAt: '2026-08-07 09:40',
     batches: [
-      { id: 'PB004', productionOrderNo: 'DD202607018', productionBatchNo: 'P001', technicalVersion: 'V1', inboundQuantity: 30, remainingQuantity: 18, inboundAt: '2026-08-07 09:40', location: 'F-03-01', operator: '林海' },
+      { id: 'PB004', productionOrderNo: 'HT202607018', productionBatchNo: 'P001', technicalVersion: 'V1', inboundQuantity: 30, remainingQuantity: 18, inboundAt: '2026-08-07 09:40', location: 'F-03-01', operator: '林海' },
     ],
   },
   {
@@ -158,7 +168,15 @@ const productStates: ProductState[] = [
 
 const materialApplications: WarehouseMaterialApplication[] = [
   {
-    id: 'WMA001', applicationNo: 'LL202608001', orderNo: 'DD202608025', productName: '智能检测治具', technicalVersion: 'V1',
+    id: 'WMA-AS202608004', applicationNo: 'LL-AS202608004', orderNo: 'HT202607026', productName: '电气控制模块', technicalVersion: 'V2',
+    productionOwner: '张伟', applicant: '张伟', requestTime: '2026-08-11 10:20', status: 'pendingApproval', remark: '成品返修领料',
+    sourceType: 'after_sales', sourceId: 'AS202608004', sourceLabel: '售后返修',
+    requirements: [
+      { id: 'REQ-AS202608004', materialId: 'MAT005', materialName: '铜芯控制线', specification: 'RVV 4×1.5mm²', unit: '米', requestedQuantity: 3, availableQuantity: 260, approvedQuantity: 0, dispatchedQuantity: 0 },
+    ],
+  },
+  {
+    id: 'WMA001', applicationNo: 'LL202608001', orderNo: 'HT202608025', productName: '智能检测治具', technicalVersion: 'V1',
     productionOwner: '李强', applicant: '李强', requestTime: '2026-08-09 10:20', status: 'pendingApproval', remark: '首批生产领料',
     requirements: [
       { id: 'REQ001', materialId: 'MAT002', materialName: '铝板 A001', specification: '6061-T6 3mm', unit: '张', requestedQuantity: 15, availableQuantity: 15, approvedQuantity: 0, dispatchedQuantity: 0 },
@@ -166,21 +184,21 @@ const materialApplications: WarehouseMaterialApplication[] = [
     ],
   },
   {
-    id: 'WMA002', applicationNo: 'LL202608002', orderNo: 'DD202608032', productName: '伺服测试平台', technicalVersion: 'V1',
+    id: 'WMA002', applicationNo: 'LL202608002', orderNo: 'HT202608032', productName: '伺服测试平台', technicalVersion: 'V1',
     productionOwner: '何斌', applicant: '何斌', requestTime: '2026-08-09 13:40', status: 'approved', remark: '第二次领料',
     requirements: [
       { id: 'REQ003', materialId: 'MAT001', materialName: '304不锈钢板', specification: '2mm', unit: '张', requestedQuantity: 40, availableQuantity: 80, approvedQuantity: 40, dispatchedQuantity: 0 },
     ],
   },
   {
-    id: 'WMA003', applicationNo: 'LL202608003', orderNo: 'DD202608001', productName: '智能装配工作台', technicalVersion: 'V2',
+    id: 'WMA003', applicationNo: 'LL202608003', orderNo: 'HT202608001', productName: '智能装配工作台', technicalVersion: 'V2',
     productionOwner: '张伟', applicant: '张伟', requestTime: '2026-08-10 08:20', status: 'pendingApproval', remark: '第三批生产补料',
     requirements: [
       { id: 'REQ004', materialId: 'MAT003', materialName: '直线导轨', specification: 'HGR20-1200', unit: '套', requestedQuantity: 20, availableQuantity: 0, approvedQuantity: 0, dispatchedQuantity: 0 },
     ],
   },
   {
-    id: 'WMA004', applicationNo: 'LL202608004', orderNo: 'DD202608036', productName: '铝型材装配平台', technicalVersion: 'V1',
+    id: 'WMA004', applicationNo: 'LL202608004', orderNo: 'HT202608036', productName: '铝型材装配平台', technicalVersion: 'V1',
     productionOwner: '赵凯', applicant: '赵凯', requestTime: '2026-08-10 09:18', status: 'pendingApproval', remark: '第二批生产领料',
     requirements: [
       { id: 'REQ005', materialId: 'MAT006', materialName: '工业铝型材', specification: '6063-T5 40×40', unit: '米', requestedQuantity: 20, availableQuantity: 66, approvedQuantity: 0, dispatchedQuantity: 0 },
@@ -190,19 +208,26 @@ const materialApplications: WarehouseMaterialApplication[] = [
 
 const inboundApplications: WarehouseInboundApplication[] = [
   {
-    id: 'WIA001', applicationNo: 'RK202608001', orderNo: 'DD202608030', productId: 'PROD002', productCode: 'P002',
+    id: 'WIA-AS202608005', applicationNo: 'RK-AS202608005', orderNo: 'HT202608005', productId: 'PROD007', productCode: 'P007',
+    productName: '精密控制柜', productSpecification: '售后补货', productionBatchNo: 'P001', technicalVersion: 'V2',
+    requestedQuantity: 8, cumulativeProducedQuantity: 8, cumulativeInboundQuantity: 0, applicant: '李强', appliedAt: '2026-08-11 10:05',
+    status: 'pendingApproval', remark: '售后补货生产完成，等待成品入库', sourceType: 'after_sales', sourceId: 'AS202608005',
+    sourceLabel: '售后补货', productionTaskId: 'ASPROD-AS202608005', customerName: '佛山市华南智造有限公司', owner: '李强',
+  },
+  {
+    id: 'WIA001', applicationNo: 'RK202608001', orderNo: 'HT202608030', productId: 'PROD002', productCode: 'P002',
     productName: '高速分拣模块', productSpecification: 'SORT-90', productionBatchNo: 'P002', technicalVersion: 'V1',
     requestedQuantity: 40, cumulativeProducedQuantity: 90, cumulativeInboundQuantity: 50, applicant: '陈浩', appliedAt: '2026-08-09 14:10',
     status: 'pendingApproval', remark: '第二批成品入库',
   },
   {
-    id: 'WIA002', applicationNo: 'RK202608002', orderNo: 'DD202608001', productId: 'PROD001', productCode: 'P001',
+    id: 'WIA002', applicationNo: 'RK202608002', orderNo: 'HT202608001', productId: 'PROD001', productCode: 'P001',
     productName: '智能装配工作台', productSpecification: 'OPM-A100', productionBatchNo: 'P003', technicalVersion: 'V2',
     requestedQuantity: 30, cumulativeProducedQuantity: 110, cumulativeInboundQuantity: 80, applicant: '张伟', appliedAt: '2026-08-10 09:05',
     status: 'approved', remark: '第三批成品等待实际入库',
   },
   {
-    id: 'WIA003', applicationNo: 'RK202608003', orderNo: 'DD202607018', productId: 'PROD003', productCode: 'P003',
+    id: 'WIA003', applicationNo: 'RK202608003', orderNo: 'HT202607018', productId: 'PROD003', productCode: 'P003',
     productName: '视觉检测工作站', productSpecification: 'VISION-30', productionBatchNo: 'P002', technicalVersion: 'V1',
     requestedQuantity: 12, cumulativeProducedQuantity: 42, cumulativeInboundQuantity: 30, applicant: '孙杰', appliedAt: '2026-08-10 09:22',
     status: 'pendingApproval', remark: '返工完成后补充入库',
@@ -216,17 +241,17 @@ const genericApprovalTasks: WarehouseTask[] = [
     status: 'pendingApproval', relatedId: 'MIN001', materialId: 'MAT004', specification: '750W 220V', remark: '采购到货申请入库',
   },
   {
-    id: 'TASK-MIN002', businessNo: 'YLRK202608002', orderNo: 'DD202608001', type: 'materialInbound', operationType: 'materialInbound',
+    id: 'TASK-MIN002', businessNo: 'YLRK202608002', orderNo: 'HT202608001', type: 'materialInbound', operationType: 'materialInbound',
     objectName: '直线导轨', requestedQuantity: 30, applicant: '王敏', appliedAt: '2026-08-10 09:24', updatedAt: '2026-08-10 09:24',
     status: 'pendingApproval', relatedId: 'MIN002', materialId: 'MAT003', specification: 'HGR20-1200', remark: '缺料补货到仓申请入库',
   },
   {
-    id: 'TASK-POUT001', businessNo: 'CPFH202608001', orderNo: 'DD202608030', type: 'productOutbound', operationType: 'productOutbound',
+    id: 'TASK-POUT001', businessNo: 'CPFH202608001', orderNo: 'HT202608030', type: 'productOutbound', operationType: 'productOutbound',
     objectName: '高速分拣模块', requestedQuantity: 20, applicant: '销售部 · 周楠', appliedAt: '2026-08-10 09:28', updatedAt: '2026-08-10 09:28',
     status: 'pendingApproval', relatedId: 'POUT001', productId: 'PROD002', specification: 'SORT-90', remark: '客户首批发货申请',
   },
   {
-    id: 'TASK-POUT002', businessNo: 'CPFH202608002', orderNo: 'DD202608001', type: 'productOutbound', operationType: 'productOutbound',
+    id: 'TASK-POUT002', businessNo: 'CPFH202608002', orderNo: 'HT202608001', type: 'productOutbound', operationType: 'productOutbound',
     objectName: '智能装配工作台', requestedQuantity: 15, applicant: '销售部 · 刘洋', appliedAt: '2026-08-10 09:30', updatedAt: '2026-08-10 09:30',
     status: 'pendingApproval', relatedId: 'POUT002', productId: 'PROD001', specification: 'OPM-A100', remark: '合同第二批发货申请',
   },
@@ -235,12 +260,12 @@ const genericApprovalTasks: WarehouseTask[] = [
 const shortages: MaterialShortage[] = [
   {
     id: 'SHORT001', shortageNo: 'QL202608001', materialId: 'MAT003', materialName: '直线导轨', specification: 'HGR20-1200',
-    orderNo: 'DD202608001', missingQuantity: 20, reason: '现有库存已全部占用，无法满足本次领料', expectedArrivalAt: '2026-08-12 10:00',
+    orderNo: 'HT202608001', missingQuantity: 20, reason: '现有库存已全部占用，无法满足本次领料', expectedArrivalAt: '2026-08-12 10:00',
     owner: '采购部 · 王敏', remark: '供应商已确认加急发货', createdAt: '2026-08-10 08:35', status: 'pending', sourceApplicationId: 'WMA003',
   },
   {
     id: 'SHORT002', shortageNo: 'QL202608002', materialId: 'MAT004', materialName: '伺服电机', specification: '750W 220V',
-    orderNo: 'DD202608025', missingQuantity: 12, reason: '安全库存不足', expectedArrivalAt: '2026-08-13 15:00',
+    orderNo: 'HT202608025', missingQuantity: 12, reason: '安全库存不足', expectedArrivalAt: '2026-08-13 15:00',
     owner: '采购部 · 王敏', remark: '', createdAt: '2026-08-09 17:20', status: 'pending',
   },
 ]
@@ -255,12 +280,12 @@ const adjustmentTasks: AdjustmentTaskState[] = [
 let sequence = 20
 
 const transactions: WarehouseTransaction[] = [
-  { id: 'TX001', transactionNo: 'ST202608001', type: 'materialOutbound', objectType: 'material', objectId: 'MAT001', objectCode: 'M001', objectName: '304不锈钢板', specification: '2mm', quantityChange: -30, balanceAfter: 120, orderNo: 'DD202608001', businessNo: 'LL202607030', operator: '李四', operatedAt: '2026-08-09 14:20', remark: '生产领料出库' },
-  { id: 'TX002', transactionNo: 'ST202608002', type: 'productInbound', objectType: 'product', objectId: 'PROD001', objectCode: 'P001', objectName: '智能装配工作台', specification: 'OPM-A100', quantityChange: 50, balanceAfter: 80, orderNo: 'DD202608001', businessNo: 'RK202607029', operator: '黄静', operatedAt: '2026-08-09 15:20', remark: '生产批次 P002 入库' },
-  { id: 'TX003', transactionNo: 'ST202608003', type: 'productOutbound', objectType: 'product', objectId: 'PROD001', objectCode: 'P001', objectName: '智能装配工作台', specification: 'OPM-A100', quantityChange: -10, balanceAfter: 70, orderNo: 'DD202608001', businessNo: 'FH202608006', operator: '林海', operatedAt: '2026-08-09 16:40', remark: '发货完成，仓库自动记录' },
+  { id: 'TX001', transactionNo: 'ST202608001', type: 'materialOutbound', objectType: 'material', objectId: 'MAT001', objectCode: 'M001', objectName: '304不锈钢板', specification: '2mm', quantityChange: -30, balanceAfter: 120, orderNo: 'HT202608001', businessNo: 'LL202607030', operator: '李四', operatedAt: '2026-08-09 14:20', remark: '生产领料出库' },
+  { id: 'TX002', transactionNo: 'ST202608002', type: 'productInbound', objectType: 'product', objectId: 'PROD001', objectCode: 'P001', objectName: '智能装配工作台', specification: 'OPM-A100', quantityChange: 50, balanceAfter: 80, orderNo: 'HT202608001', businessNo: 'RK202607029', operator: '黄静', operatedAt: '2026-08-09 15:20', remark: '生产批次 P002 入库' },
+  { id: 'TX003', transactionNo: 'ST202608003', type: 'productOutbound', objectType: 'product', objectId: 'PROD001', objectCode: 'P001', objectName: '智能装配工作台', specification: 'OPM-A100', quantityChange: -10, balanceAfter: 70, orderNo: 'HT202608001', businessNo: 'FH202608006', operator: '林海', operatedAt: '2026-08-09 16:40', remark: '发货完成，仓库自动记录' },
   { id: 'TX004', transactionNo: 'ST202608004', type: 'materialInbound', objectType: 'material', objectId: 'MAT005', objectCode: 'M005', objectName: '铜芯控制线', specification: 'RVV 4×1.5mm²', quantityChange: 300, balanceAfter: 300, orderNo: null, businessNo: 'M20260806', operator: '黄静', operatedAt: '2026-08-06 13:50', remark: '采购到货入库' },
-  { id: 'TX005', transactionNo: 'ST202608005', type: 'materialOutbound', objectType: 'material', objectId: 'MAT005', objectCode: 'M005', objectName: '铜芯控制线', specification: 'RVV 4×1.5mm²', quantityChange: -40, balanceAfter: 260, orderNo: 'DD202608032', businessNo: 'LL202607028', operator: '李四', operatedAt: '2026-08-09 11:40', remark: '生产领料出库' },
-  { id: 'TX006', transactionNo: 'ST202608006', type: 'productInbound', objectType: 'product', objectId: 'PROD002', objectCode: 'P002', objectName: '高速分拣模块', specification: 'SORT-90', quantityChange: 50, balanceAfter: 50, orderNo: 'DD202608030', businessNo: 'RK202608000', operator: '黄静', operatedAt: '2026-08-09 16:10', remark: '生产批次 P001 入库' },
+  { id: 'TX005', transactionNo: 'ST202608005', type: 'materialOutbound', objectType: 'material', objectId: 'MAT005', objectCode: 'M005', objectName: '铜芯控制线', specification: 'RVV 4×1.5mm²', quantityChange: -40, balanceAfter: 260, orderNo: 'HT202608032', businessNo: 'LL202607028', operator: '李四', operatedAt: '2026-08-09 11:40', remark: '生产领料出库' },
+  { id: 'TX006', transactionNo: 'ST202608006', type: 'productInbound', objectType: 'product', objectId: 'PROD002', objectCode: 'P002', objectName: '高速分拣模块', specification: 'SORT-90', quantityChange: 50, balanceAfter: 50, orderNo: 'HT202608030', businessNo: 'RK202608000', operator: '黄静', operatedAt: '2026-08-09 16:10', remark: '生产批次 P001 入库' },
 ]
 
 const isAuthorized = (request: Request): boolean => request.headers.get('Authorization') === 'Bearer mock-admin-token'
@@ -300,6 +325,12 @@ export const appendWarehouseInboundApplication = (payload: {
   applicant: string
   appliedAt: string
   remark: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
+  productionTaskId?: string
+  customerName?: string
+  owner?: string
 }): void => {
   if (inboundApplications.some((application) => application.applicationNo === payload.applicationNo)) return
 
@@ -342,8 +373,45 @@ export const appendWarehouseInboundApplication = (payload: {
     appliedAt: payload.appliedAt,
     status: 'pendingApproval',
     remark: payload.remark,
+    sourceType: payload.sourceType,
+    sourceId: payload.sourceId,
+    sourceLabel: payload.sourceLabel,
+    productionTaskId: payload.productionTaskId,
+    customerName: payload.customerName,
+    owner: payload.owner,
   })
 }
+
+onAfterSalesMaterialApplication((event) => {
+  const existing = materialApplications.find((item) => item.id === `W-${event.applicationId}`)
+  if (existing) return
+  materialApplications.unshift({
+    id: `W-${event.applicationId}`,
+    applicationNo: event.applicationNo,
+    orderNo: event.orderNo,
+    productName: event.productName,
+    technicalVersion: event.technicalVersion,
+    productionOwner: event.productionOwner,
+    applicant: event.applicant,
+    requestTime: event.appliedAt,
+    status: 'pendingApproval',
+    requirements: [{
+      id: `WREQ-${event.applicationId}`,
+      materialId: event.materialId,
+      materialName: event.materialName,
+      specification: event.materialSpecification,
+      unit: event.materialUnit,
+      requestedQuantity: event.requestedQuantity,
+      availableQuantity: event.requestedQuantity,
+      approvedQuantity: 0,
+      dispatchedQuantity: 0,
+    }],
+    remark: event.remark,
+    sourceType: 'after_sales',
+    sourceId: event.afterSalesNo,
+    sourceLabel: getAfterSalesSourceLabel(event.afterSalesType, event.afterSalesNo),
+  })
+})
 
 const refreshMaterial = (material: MaterialState, updatedAt = now()): void => {
   material.availableQuantity = Math.max(0, material.totalQuantity - material.reservedQuantity)
@@ -375,11 +443,13 @@ const addTransaction = (
   operator: string,
   operatedAt: string,
   remark: string,
+  source?: { sourceType?: 'after_sales'; sourceId?: string; sourceLabel?: string },
 ): WarehouseTransaction => {
   const transaction: WarehouseTransaction = {
     id: nextId('TX'), transactionNo: `ST${operatedAt.slice(0, 10).replaceAll('-', '')}${String(sequence).padStart(3, '0')}`,
     type, objectType, objectId: object.id, objectCode: object.code, objectName: object.name, specification: object.specification,
     quantityChange, balanceAfter: object.totalQuantity, orderNo, businessNo, operator, operatedAt, remark,
+    sourceType: source?.sourceType, sourceId: source?.sourceId, sourceLabel: source?.sourceLabel,
   }
   object.latestOperationType = type
   object.latestOperationAt = operatedAt
@@ -495,6 +565,42 @@ export const shipFinishedProductInventory = (payload: FinishedProductShipmentPay
     payload.operator,
     payload.operatedAt,
     payload.remark || '发货确认完成，系统自动生成成品发货出库流水',
+    payload,
+  )
+  return { ok: true, inventory: getShippingInventorySnapshot(product) }
+}
+
+export const getAvailableFinishedProductQuantity = (productName: string): number =>
+  productStates.find((item) => item.name === productName)?.availableQuantity ?? 0
+
+export const shipAfterSalesFinishedProduct = (payload: {
+  productName: string
+  quantity: number
+  orderNo: string
+  afterSalesNo: string
+  operator: string
+  operatedAt: string
+  remark: string
+}): ShippingInventoryResult => {
+  const product = productStates.find((item) => item.name === payload.productName)
+  if (!product) return { ok: false, message: '未找到对应成品库存档案' }
+  if (payload.quantity <= 0) return { ok: false, message: '售后发货数量必须大于 0' }
+  if (product.availableQuantity < payload.quantity) return { ok: false, message: `当前可用成品库存仅剩 ${product.availableQuantity}` }
+
+  product.totalQuantity -= payload.quantity
+  consumeProductBatches(product, payload.quantity)
+  refreshProduct(product, payload.operatedAt)
+  addTransaction(
+    product,
+    'product',
+    'productOutbound',
+    -payload.quantity,
+    payload.orderNo,
+    payload.afterSalesNo,
+    payload.operator,
+    payload.operatedAt,
+    payload.remark || `售后补货发货 · ${payload.afterSalesNo}`,
+    { sourceType: 'after_sales', sourceId: payload.afterSalesNo, sourceLabel: '售后补货' },
   )
   return { ok: true, inventory: getShippingInventorySnapshot(product) }
 }
@@ -514,6 +620,7 @@ const refreshAutomaticShortages = (): void => {
         missingQuantity: requirement.requestedQuantity - requirement.availableQuantity,
         reason: '技术准备需求数量超过仓库当前可用库存，系统自动登记缺料', expectedArrivalAt: '待采购确认',
         owner: '采购部', remark: `关联领料申请 ${application.applicationNo}`, createdAt: now(), status: 'pending', sourceApplicationId: application.id,
+        sourceType: application.sourceType, sourceId: application.sourceId, sourceLabel: application.sourceLabel,
       })
       const material = findMaterial(requirement.materialId)
       if (material) refreshMaterial(material)
@@ -530,6 +637,7 @@ const buildAllApprovalTasks = (): WarehouseTask[] => {
     requestedQuantity: application.requirements.reduce((sum, item) => sum + item.requestedQuantity, 0),
     applicant: application.applicant, appliedAt: application.requestTime, updatedAt: application.requestTime, status: application.status,
     relatedId: application.id, materialId: application.requirements[0]?.materialId, remark: application.remark,
+    sourceType: application.sourceType, sourceId: application.sourceId, sourceLabel: application.sourceLabel,
   }))
   const inboundTasks: WarehouseTask[] = inboundApplications.map((application) => ({
     id: `TASK-${application.id}`, businessNo: application.applicationNo, orderNo: application.orderNo, type: 'productInbound',
@@ -537,8 +645,10 @@ const buildAllApprovalTasks = (): WarehouseTask[] => {
     objectName: application.productName, requestedQuantity: application.requestedQuantity, applicant: application.applicant,
     appliedAt: application.appliedAt, updatedAt: application.appliedAt, status: application.status, relatedId: application.id,
     productId: application.productId, remark: application.remark,
+    sourceType: application.sourceType, sourceId: application.sourceId, sourceLabel: application.sourceLabel,
   }))
-  return [...materialTasks, ...inboundTasks, ...genericApprovalTasks]
+  const genericTasks = genericApprovalTasks.map((task) => ({ ...task }))
+  return [...materialTasks, ...inboundTasks, ...genericTasks]
     .sort((first, second) => second.appliedAt.localeCompare(first.appliedAt))
 }
 
@@ -593,9 +703,17 @@ const approveApprovalTask = (taskId: string): WarehouseTask | { message: string;
       material.totalQuantity -= requirement.requestedQuantity
       consumeMaterialBatches(material, requirement.requestedQuantity)
       refreshMaterial(material, operatedAt)
-      addTransaction(material, 'material', 'materialOutbound', -requirement.requestedQuantity, application.orderNo, application.applicationNo, operator, operatedAt, '领料审批通过，原料确认出库')
+      addTransaction(material, 'material', 'materialOutbound', -requirement.requestedQuantity, application.orderNo, application.applicationNo, operator, operatedAt, '领料审批通过，原料确认出库', application)
     })
     application.status = 'completed'
+    if (application.sourceType === 'after_sales' && application.sourceId) {
+      emitAfterSalesMaterialDispatched({
+        afterSalesNo: application.sourceId,
+        applicationNo: application.applicationNo,
+        operator,
+        operatedAt,
+      })
+    }
   } else if (task.type === 'productInbound') {
     const application = inboundApplications.find((item) => item.id === task.relatedId)
     const product = application ? findProduct(application.productId) : undefined
@@ -605,12 +723,30 @@ const approveApprovalTask = (taskId: string): WarehouseTask | { message: string;
       id: nextId('PB'), productionOrderNo: application.orderNo, productionBatchNo: application.productionBatchNo,
       technicalVersion: application.technicalVersion, inboundQuantity: application.requestedQuantity, remainingQuantity: application.requestedQuantity,
       inboundAt: operatedAt, location: 'F-待分配', operator,
+      sourceType: application.sourceType, sourceId: application.sourceId, sourceLabel: application.sourceLabel,
     })
     product.latestInboundAt = operatedAt
     refreshProduct(product, operatedAt)
-    addTransaction(product, 'product', 'productInbound', application.requestedQuantity, application.orderNo, application.applicationNo, operator, operatedAt, '成品入库审批通过，按申请数量确认入库')
+    addTransaction(product, 'product', 'productInbound', application.requestedQuantity, application.orderNo, application.applicationNo, operator, operatedAt, '成品入库审批通过，按申请数量确认入库', application)
     application.cumulativeInboundQuantity += application.requestedQuantity
     application.status = 'completed'
+    if (application.sourceType === 'after_sales' && application.sourceId && application.productionTaskId) {
+      emitAfterSalesInboundCompleted({
+        productionTaskId: application.productionTaskId,
+        afterSalesNo: application.sourceId,
+        afterSalesType: application.sourceLabel?.includes('返修') ? 'repair' : 'replenishment',
+        orderNo: application.orderNo,
+        customerName: application.customerName ?? application.productName,
+        productName: application.productName,
+        productId: application.productId,
+        productCode: application.productCode,
+        productSpecification: application.productSpecification,
+        quantity: application.requestedQuantity,
+        technicalVersion: application.technicalVersion,
+        owner: application.owner ?? application.applicant,
+        completedAt: operatedAt,
+      })
+    }
   } else if (task.type === 'materialInbound') {
     const material = findMaterial(task.materialId ?? '')
     if (!material) return { message: '原材料不存在', status: 404 }
@@ -648,12 +784,31 @@ const rejectApprovalTask = (taskId: string, reason: string): WarehouseTask | { m
   if (!task) return { message: '审批业务不存在', status: 404 }
   if (task.status !== 'pendingApproval') return { message: '该业务已处理，请刷新后查看', status: 409 }
   if (!reason.trim()) return { message: '请填写驳回原因', status: 400 }
+  const rejectedAt = now()
   if (task.type === 'materialApplication') {
     const application = materialApplications.find((item) => item.id === task.relatedId)
-    if (application) application.status = 'rejected'
+    if (application) {
+      application.status = 'rejected'
+      emitWarehouseProductionRejected({
+        stage: 'material',
+        orderNo: application.orderNo,
+        applicationNo: application.applicationNo,
+        reason: reason.trim(),
+        rejectedAt,
+      })
+    }
   } else if (task.type === 'productInbound') {
     const application = inboundApplications.find((item) => item.id === task.relatedId)
-    if (application) application.status = 'rejected'
+    if (application) {
+      application.status = 'rejected'
+      emitWarehouseProductionRejected({
+        stage: 'inbound',
+        orderNo: application.orderNo,
+        applicationNo: application.applicationNo,
+        reason: reason.trim(),
+        rejectedAt,
+      })
+    }
   } else {
     const genericTask = genericApprovalTasks.find((item) => item.id === task.id)
     if (genericTask) {
@@ -661,7 +816,7 @@ const rejectApprovalTask = (taskId: string, reason: string): WarehouseTask | { m
       genericTask.rejectionReason = reason.trim()
     }
   }
-  return { ...task, status: 'rejected', rejectionReason: reason.trim(), updatedAt: now() }
+  return { ...task, status: 'rejected', rejectionReason: reason.trim(), updatedAt: rejectedAt }
 }
 
 const materialActionHandlers = materialApplications.flatMap((seedApplication) => [
@@ -706,6 +861,13 @@ const materialActionHandlers = materialApplications.flatMap((seedApplication) =>
       return HttpResponse.json({ message: '当前状态不可驳回' }, { status: 409 })
     }
     application.status = 'rejected'
+    emitWarehouseProductionRejected({
+      stage: 'material',
+      orderNo: application.orderNo,
+      applicationNo: application.applicationNo,
+      reason: '仓库驳回领料申请',
+      rejectedAt: now(),
+    })
     return HttpResponse.json(application)
   }),
   http.post(`/api/material-applications/${seedApplication.id}/dispatch`, async ({ request }) => {
@@ -762,6 +924,13 @@ const inboundActionHandlers = inboundApplications.flatMap((seedApplication) => [
     if (!application) return HttpResponse.json({ message: '成品入库申请不存在' }, { status: 404 })
     if (application.status !== 'pendingApproval') return HttpResponse.json({ message: '当前状态不可驳回' }, { status: 409 })
     application.status = 'rejected'
+    emitWarehouseProductionRejected({
+      stage: 'inbound',
+      orderNo: application.orderNo,
+      applicationNo: application.applicationNo,
+      reason: '仓库驳回入库申请',
+      rejectedAt: now(),
+    })
     return HttpResponse.json(application)
   }),
   http.post(`/api/inbound-applications/${seedApplication.id}/confirm`, async ({ request }) => {
@@ -784,13 +953,31 @@ const inboundActionHandlers = inboundApplications.flatMap((seedApplication) => [
       id: nextId('PB'), productionOrderNo: application.orderNo, productionBatchNo: application.productionBatchNo,
       technicalVersion: application.technicalVersion, inboundQuantity: payload.actualQuantity, remainingQuantity: payload.actualQuantity,
       inboundAt: payload.inboundAt, location: payload.location, operator: payload.operator,
+      sourceType: application.sourceType, sourceId: application.sourceId, sourceLabel: application.sourceLabel,
     })
     refreshProduct(product, payload.inboundAt)
     const difference = payload.actualQuantity - application.requestedQuantity
     const differenceText = difference === 0 ? '' : `；申请 ${application.requestedQuantity}，实际 ${payload.actualQuantity}，差异 ${difference > 0 ? '+' : ''}${difference}，原因：${payload.differenceReason}`
-    addTransaction(product, 'product', 'productInbound', payload.actualQuantity, application.orderNo, application.applicationNo, payload.operator, payload.inboundAt, `${payload.remark || '生产成品入库'}${differenceText}`)
+    addTransaction(product, 'product', 'productInbound', payload.actualQuantity, application.orderNo, application.applicationNo, payload.operator, payload.inboundAt, `${payload.remark || '生产成品入库'}${differenceText}`, application)
     application.cumulativeInboundQuantity += payload.actualQuantity
     application.status = 'completed'
+    if (application.sourceType === 'after_sales' && application.sourceId && application.productionTaskId) {
+      emitAfterSalesInboundCompleted({
+        productionTaskId: application.productionTaskId,
+        afterSalesNo: application.sourceId,
+        afterSalesType: application.sourceLabel?.includes('返修') ? 'repair' : 'replenishment',
+        orderNo: application.orderNo,
+        customerName: application.customerName ?? application.productName,
+        productName: application.productName,
+        productId: application.productId,
+        productCode: application.productCode,
+        productSpecification: application.productSpecification,
+        quantity: payload.actualQuantity,
+        technicalVersion: application.technicalVersion,
+        owner: application.owner ?? application.applicant,
+        completedAt: payload.inboundAt,
+      })
+    }
     return HttpResponse.json(application)
   }),
 ])
@@ -820,6 +1007,9 @@ export const warehouseHandlers = [
     const summary: WarehouseSummary = {
       pendingApproval: tasks.length,
       shortage: shortages.filter((item) => item.status === 'pending').length,
+      materialCount: materialStates.length,
+      productCount: productStates.length,
+      transactionCount: transactions.length,
     }
     return HttpResponse.json(summary)
   }),
@@ -832,7 +1022,7 @@ export const warehouseHandlers = [
     const summaryFilter = url.searchParams.get('summaryFilter') as WarehouseSummaryFilter | null
     const { page, pageSize } = getPageParams(url)
     const items = buildTasks().filter((task) => {
-      const matchesKeyword = !keyword || [task.businessNo, task.orderNo ?? '', task.objectName].some((value) => value.toLowerCase().includes(keyword))
+      const matchesKeyword = !keyword || [task.businessNo, task.orderNo ?? '', task.objectName, task.sourceId ?? '', task.sourceLabel ?? ''].some((value) => value.toLowerCase().includes(keyword))
       return matchesKeyword && (!operationType || task.operationType === operationType) && matchesSummaryFilter(task, summaryFilter)
     })
     return HttpResponse.json(paginate(items, page, pageSize))

@@ -1,13 +1,18 @@
 import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { AdminLayout } from '../layouts/AdminLayout'
 import { DashboardPage } from '../pages/Dashboard'
-import { FeatureComingSoon } from '../pages/FeatureComingSoon'
 import { LoginPage } from '../pages/Login'
+import { InvoicesPage } from '../pages/Invoices'
 import { OrdersPage } from '../pages/Orders'
 import { ProductionPage } from '../pages/Production'
+import { ReceivablesPage } from '../pages/Receivables'
 import { ShippingPage } from '../pages/Shipping'
 import { TechnicalPreparationPage } from '../pages/TechnicalPreparation'
 import { WarehousePage } from '../pages/Warehouse'
+import { AfterSalesPage } from '../pages/AfterSales'
+import { PersonnelAttendancePage } from '../pages/PersonnelAttendance'
+import { PersonnelManagementPage } from '../pages/PersonnelManagement'
+import { SalaryPage } from '../pages/Salary'
 import { isAuthenticated } from '../utils/auth'
 
 const ProtectedRoute = () => {
@@ -46,9 +51,12 @@ export const router = createBrowserRouter([
           { path: '/warehouse', element: <WarehousePage /> },
           { path: '/shipping', element: <ShippingPage /> },
           { path: '/outbound', element: <Navigate to="/shipping" replace /> },
-          { path: '/receivables', element: <FeatureComingSoon /> },
-          { path: '/invoices', element: <FeatureComingSoon /> },
-          { path: '/after-sales', element: <FeatureComingSoon /> },
+          { path: '/receivables', element: <ReceivablesPage /> },
+          { path: '/invoices', element: <InvoicesPage /> },
+          { path: '/after-sales', element: <AfterSalesPage /> },
+          { path: '/personnel-management', element: <PersonnelManagementPage /> },
+          { path: '/personnel-attendance', element: <PersonnelAttendancePage /> },
+          { path: '/salary', element: <SalaryPage /> },
         ],
       },
     ],

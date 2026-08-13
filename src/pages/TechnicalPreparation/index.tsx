@@ -2,10 +2,9 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   FileSearchOutlined,
+  QuestionCircleOutlined,
   PauseCircleOutlined,
   SearchOutlined,
-  SyncOutlined,
-  WarningOutlined,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -18,7 +17,7 @@ import {
   Select,
   Statistic,
   Table,
-  Tag,
+  Tooltip,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -29,6 +28,7 @@ import {
   type TechnicalDrawerSection,
 } from '../../components/technical/TechnicalPreparationDrawer'
 import { TechnicalStatusCell } from '../../components/TechnicalStatusCell'
+import { ContractNumberLink } from '../../components/contracts/ContractDetailDrawer'
 import type {
   TechnicalPreparationListItem,
   TechnicalPreparationQueryParams,
@@ -55,10 +55,14 @@ const pageSize = 6
 const statCards = [
   { key: 'pending', label: '待确认', icon: <PauseCircleOutlined /> },
   { key: 'inProgress', label: '确认中', icon: <ClockCircleOutlined /> },
-  { key: 'supplement', label: '待补充', icon: <WarningOutlined /> },
   { key: 'confirmed', label: '已确认', icon: <CheckCircleOutlined /> },
-  { key: 'reconfirm', label: '待重新确认', icon: <SyncOutlined /> },
 ] as const
+
+const statusTitles: Record<TechnicalPreparationStatus, string> = {
+  pending: '待确认技术准备状态',
+  inProgress: '确认中技术准备状态',
+  confirmed: '已确认技术准备状态',
+}
 
 interface ActiveTechnicalDrawer {
   orderId: string
@@ -103,30 +107,34 @@ export const TechnicalPreparationPage = () => {
   }
 
   const selectStatus = (status: TechnicalPreparationStatus): void => {
+    if (filters.status === status) {
+      resetFilters()
+      return
+    }
+    form.resetFields()
     form.setFieldValue('status', status)
-    setFilters((current) => ({ ...current, status, page: 1 }))
+    setFilters({ status, page: 1, pageSize })
   }
 
   const openDrawer = (orderId: string, section: TechnicalDrawerSection): void => {
     setActiveDrawer({ orderId, section })
   }
 
+  const tableTitle = filters.status ? statusTitles[filters.status] : '全部技术准备状态'
+
   const columns: ColumnsType<TechnicalPreparationListItem> = [
     {
-      title: '订单号',
+      title: '合同编号',
       dataIndex: 'orderNo',
       key: 'orderNo',
       width: 150,
       fixed: 'left',
       align: 'center',
       render: (orderNo: string, order) => (
-        <button
-          type="button"
-          className="technical-order-link"
-          onClick={() => openDrawer(order.id, 'overview')}
-        >
-          {orderNo}
-        </button>
+        <div className="technical-order-source">
+          <ContractNumberLink contractNo={orderNo} className="technical-order-link" />
+          {order.sourceLabel && <span>{order.sourceLabel}</span>}
+        </div>
       ),
     },
     {
@@ -183,16 +191,6 @@ export const TechnicalPreparationPage = () => {
       ),
     },
     {
-      title: '技术版本',
-      dataIndex: 'technicalVersion',
-      key: 'technicalVersion',
-      width: 92,
-      align: 'center',
-      render: (version: string | null) => version
-        ? <Tag color="blue" className="technical-version-tag">{version}</Tag>
-        : <span className="technical-empty-value">未生成</span>,
-    },
-    {
       title: '负责人',
       dataIndex: 'owner',
       key: 'owner',
@@ -213,11 +211,16 @@ export const TechnicalPreparationPage = () => {
       width: 84,
       fixed: 'right',
       align: 'center',
-      render: (_, order) => (
-        <Button type="link" size="small" onClick={() => openDrawer(order.id, 'overview')}>
-          {order.status === 'confirmed' ? '查看' : '确认'}
-        </Button>
-      ),
+      render: (_, order) => {
+        const canConfirm = order.status === 'inProgress'
+          && order.materialStatus === 'confirmed'
+          && order.drawingStatus === 'confirmed'
+        return order.status === 'confirmed'
+          ? <Button type="link" size="small" onClick={() => openDrawer(order.id, 'overview')}>查看</Button>
+          : canConfirm
+            ? <Button type="link" size="small" onClick={() => openDrawer(order.id, 'overview')}>确认</Button>
+            : <span className="technical-empty-value">-</span>
+      },
     },
   ]
 
@@ -241,7 +244,7 @@ export const TechnicalPreparationPage = () => {
             <span className="technical-stat-icon">{card.icon}</span>
             <Statistic
               title={card.label}
-              value={preparationsQuery.data?.summary[card.key] ?? 0}
+              value={preparationsQuery.data?.summary?.[card.key] ?? 0}
               loading={preparationsQuery.isLoading}
             />
           </Card>
@@ -255,7 +258,7 @@ export const TechnicalPreparationPage = () => {
           onFinish={submitFilters}
         >
           <Form.Item name="keyword">
-            <Input allowClear prefix={<SearchOutlined />} placeholder="搜索订单号 / 产品" />
+            <Input allowClear prefix={<SearchOutlined />} placeholder="搜索合同编号 / 产品" />
           </Form.Item>
           <Form.Item name="status">
             <Select
@@ -277,10 +280,8 @@ export const TechnicalPreparationPage = () => {
               placeholder="图纸状态"
               options={[
                 { value: 'pending', label: '待确认' },
-                { value: 'partial', label: '部分完成' },
-                { value: 'supplement', label: '待补充' },
+                { value: 'partial', label: '部分确认' },
                 { value: 'confirmed', label: '已确认' },
-                { value: 'reconfirm', label: '待重新确认' },
               ]}
             />
           </Form.Item>
@@ -296,9 +297,11 @@ export const TechnicalPreparationPage = () => {
 
       <Card className="technical-table-card" variant="borderless">
         <div className="technical-table-heading">
-          <div>
-            <Typography.Title level={4}>订单技术准备状态</Typography.Title>
-            <Typography.Text type="secondary">点击原材料、图纸或技术状态查看对应信息</Typography.Text>
+          <div className="technical-table-title-row">
+            <Typography.Title level={4}>{tableTitle}</Typography.Title>
+            <Tooltip title="点击合同编号查看订单详细信息；点击技术、原材料或图纸状态查看对应业务详情。再次点击已选中的顶部卡片可恢复全部订单。">
+              <QuestionCircleOutlined className="technical-table-help" />
+            </Tooltip>
           </div>
           <div className="technical-table-count">
             <FileSearchOutlined /> 共 {preparationsQuery.data?.total ?? 0} 个订单
@@ -309,7 +312,7 @@ export const TechnicalPreparationPage = () => {
           columns={columns}
           dataSource={preparationsQuery.data?.items ?? []}
           loading={preparationsQuery.isLoading}
-          scroll={{ x: 1210 }}
+          scroll={{ x: 1090 }}
           className="technical-status-table"
           locale={{ emptyText: '暂无符合条件的技术准备订单' }}
           pagination={{

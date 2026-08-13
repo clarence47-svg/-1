@@ -1,0 +1,44 @@
+.contract-number-link {
+  padding: 4px 2px;
+  color: #2459b8;
+  font: inherit;
+  font-weight: 650;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+
+.contract-number-link:hover,
+.contract-number-link:focus-visible {
+  color: #1647a0;
+  background: #edf4ff;
+  outline: none;
+}
+
+.contract-detail-drawer .ant-drawer-header { padding: 20px 24px; }
+.contract-detail-drawer .ant-drawer-title { color: #182230; font-size: 18px; font-weight: 650; }
+.contract-detail-drawer .ant-drawer-body { padding: 24px; background: #f8fafc; }
+.contract-detail-content { display: flex; flex-direction: column; gap: 18px; }
+.contract-detail-base-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.contract-detail-field { min-height: 88px; padding: 16px 18px; display: flex; flex-direction: column; justify-content: center; gap: 8px; background: #fff; border: 1px solid #e4eaf2; border-radius: 11px; }
+.contract-detail-field span { color: #8b95a5; font-size: 12px; }
+.contract-detail-field strong { overflow-wrap: anywhere; color: #253347; font-size: 15px; font-weight: 600; }
+.contract-detail-field strong.is-contract-no { color: #2459b8; font-size: 17px; }
+.contract-products-card { overflow: hidden; background: #fff; border: 1px solid #e4eaf2; border-radius: 11px; }
+.contract-detail-section-heading { padding: 17px 18px 14px; display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid #edf1f6; }
+.contract-detail-section-heading .ant-typography { margin: 0; }
+.contract-detail-section-heading h5.ant-typography { color: #253347; font-size: 15px; }
+.contract-detail-section-heading span.ant-typography { font-size: 11px; }
+.contract-products-table .ant-table-thead > tr > th { padding: 12px 14px; color: #667085; font-size: 12px; font-weight: 600; background: #f8fafc; }
+.contract-products-table .ant-table-tbody > tr > td { padding: 14px; color: #475467; font-size: 13px; }
+.contract-products-table .ant-table-tbody > tr > td strong { color: #253347; font-weight: 650; }
+.contract-total-card { width: 320px; padding: 18px 20px; align-self: flex-end; display: flex; align-items: center; justify-content: space-between; gap: 20px; background: #edf4ff; border: 1px solid #d8e6ff; border-radius: 11px; }
+.contract-total-card span { color: #526071; font-size: 13px; font-weight: 550; }
+.contract-total-card strong { color: #1d5fe9; font-size: 20px; font-weight: 700; }
+
+@media (max-width: 760px) {
+  .contract-detail-base-grid { grid-template-columns: 1fr; }
+  .contract-total-card { width: 100%; }
+}

@@ -3,6 +3,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { getWarehouseMaterialDetail, getWarehouseProductDetail } from '../../api/warehouse'
+import { ContractNumberLink } from '../contracts/ContractDetailDrawer'
 import type {
   InventoryStatus,
   MaterialRequirement,
@@ -49,6 +50,13 @@ const inventoryTagColors: Record<InventoryStatus, string> = {
 }
 
 const quantityText = (value: number): string => `${value > 0 ? '+' : ''}${value}`
+
+const renderOrderSource = (orderNo: string | null, sourceLabel?: string) => (
+  <div className="warehouse-drawer-order-source">
+    <span>{orderNo ? <ContractNumberLink contractNo={orderNo} /> : '-'}</span>
+    {sourceLabel && <small>{sourceLabel}</small>}
+  </div>
+)
 
 export const WarehouseManagementDrawer = ({
   target,
@@ -119,7 +127,7 @@ export const WarehouseManagementDrawer = ({
   ]
 
   const productBatchColumns: ColumnsType<WarehouseProductBatch> = [
-    { title: '生产订单', dataIndex: 'productionOrderNo', key: 'productionOrderNo', width: 135, align: 'center' },
+    { title: '生产订单', dataIndex: 'productionOrderNo', key: 'productionOrderNo', width: 165, align: 'center', render: (value: string, batch) => renderOrderSource(value, batch.sourceLabel) },
     { title: '生产批次', dataIndex: 'productionBatchNo', key: 'productionBatchNo', width: 92, align: 'center' },
     { title: '技术版本', dataIndex: 'technicalVersion', key: 'technicalVersion', width: 82, align: 'center', render: (value: string) => <Tag color="blue">{value}</Tag> },
     { title: '入库数量', dataIndex: 'inboundQuantity', key: 'inboundQuantity', width: 82, align: 'center' },
@@ -138,7 +146,8 @@ export const WarehouseManagementDrawer = ({
             <time>{record.operatedAt.slice(5)}</time>
             <div>
               <strong>{record.operator} · {warehouseOperationLabels[record.type]} {quantityText(record.quantityChange)}</strong>
-              <span>{record.orderNo ? `关联订单 ${record.orderNo}` : '无关联订单'}{record.businessNo ? ` · 业务单 ${record.businessNo}` : ''}</span>
+              <span>{record.orderNo ? <>关联合同 <ContractNumberLink contractNo={record.orderNo} /></> : '无关联合同'}{record.businessNo ? ` · 业务单 ${record.businessNo}` : ''}</span>
+              {record.sourceLabel && <small className="warehouse-timeline-source">{record.sourceLabel}</small>}
               {record.remark && <span>{record.remark}</span>}
             </div>
           </div>
@@ -158,7 +167,7 @@ export const WarehouseManagementDrawer = ({
           </div>
           <Descriptions column={2} size="small">
             <Descriptions.Item label="业务编号">{task.businessNo}</Descriptions.Item>
-            <Descriptions.Item label="订单号">{task.orderNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label="合同编号">{renderOrderSource(task.orderNo, task.sourceLabel)}</Descriptions.Item>
             <Descriptions.Item label="申请数量">{task.requestedQuantity}</Descriptions.Item>
             <Descriptions.Item label="申请人">{task.applicant}</Descriptions.Item>
             <Descriptions.Item label="申请时间" span={2}>{task.appliedAt}</Descriptions.Item>
@@ -289,7 +298,7 @@ export const WarehouseManagementDrawer = ({
             <Descriptions.Item label="规格">{transaction.specification}</Descriptions.Item>
             <Descriptions.Item label="数量变化"><strong className={transaction.quantityChange >= 0 ? 'warehouse-quantity-in' : 'warehouse-quantity-out'}>{quantityText(transaction.quantityChange)}</strong></Descriptions.Item>
             <Descriptions.Item label="变化后库存">{transaction.balanceAfter}</Descriptions.Item>
-            <Descriptions.Item label="关联订单">{transaction.orderNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label="关联合同">{renderOrderSource(transaction.orderNo, transaction.sourceLabel)}</Descriptions.Item>
             <Descriptions.Item label="关联业务单">{transaction.businessNo || '-'}</Descriptions.Item>
             <Descriptions.Item label="操作人">{transaction.operator}</Descriptions.Item>
             <Descriptions.Item label="操作时间">{transaction.operatedAt}</Descriptions.Item>

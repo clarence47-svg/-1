@@ -67,6 +67,9 @@
   font-weight: 550;
 }
 
+.warehouse-drawer-order-source { display: flex; flex-direction: column; gap: 2px; }
+.warehouse-drawer-order-source > small, .warehouse-timeline-source { color: #8a5a1f !important; font-size: 9px !important; line-height: 1.25; }
+
 .warehouse-inventory-summary {
   margin-top: 18px;
   padding-top: 16px;

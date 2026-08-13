@@ -1,18 +1,14 @@
 export type TechnicalPreparationStatus =
   | 'pending'
   | 'inProgress'
-  | 'supplement'
   | 'confirmed'
-  | 'reconfirm'
 
 export type TechnicalSectionStatus =
   | 'pending'
   | 'partial'
   | 'confirmed'
-  | 'supplement'
-  | 'reconfirm'
 
-export type TechnicalSectionKey = 'materials' | 'drawings' | 'requirements'
+export type TechnicalSectionKey = 'materials' | 'drawings'
 
 export interface TechnicalPreparationListItem {
   id: string
@@ -25,20 +21,21 @@ export interface TechnicalPreparationListItem {
   materialUpdatedAt: string | null
   drawingStatus: TechnicalSectionStatus
   drawingUpdatedAt: string | null
-  requirementStatus: TechnicalSectionStatus
-  requirementUpdatedAt: string | null
   status: TechnicalPreparationStatus
   technicalVersion: string | null
   owner: string
   updatedAt: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
+  afterSalesType?: 'repair' | 'replenishment'
+  originalOrderId?: string
 }
 
 export interface TechnicalPreparationSummary {
   pending: number
   inProgress: number
-  supplement: number
   confirmed: number
-  reconfirm: number
 }
 
 export interface TechnicalPreparationListResponse {
@@ -83,10 +80,12 @@ export interface TechnicalPreparationDetail {
   materialUpdatedAt: string | null
   drawingStatus: TechnicalSectionStatus
   drawingUpdatedAt: string | null
-  requirementStatus: TechnicalSectionStatus
-  requirementUpdatedAt: string | null
-  requirements: TechnicalRequirements
   activities: TechnicalActivity[]
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
+  afterSalesType?: 'repair' | 'replenishment'
+  originalOrderId?: string
 }
 
 export interface TechnicalMaterial {
@@ -111,15 +110,7 @@ export interface TechnicalDrawing {
   uploader: string
   owner: string
   status: TechnicalSectionStatus
-}
-
-export interface TechnicalRequirements {
-  processingRequirement: string
-  dimensionRequirement: string
-  qualityRequirement: string
-  specialProcess: string
-  technicalRemark: string
-  updatedAt: string | null
+  materialIds?: string[]
 }
 
 export interface TechnicalVersion {
@@ -130,7 +121,6 @@ export interface TechnicalVersion {
   confirmedAt: string
   materialVersion: string
   drawingVersion: string
-  requirementsSnapshot: TechnicalRequirements
 }
 
 export interface MaterialPayload {
@@ -144,17 +134,12 @@ export interface MaterialPayload {
 }
 
 export interface DrawingPayload {
-  action: 'upload' | 'replace' | 'confirm'
+  action: 'upload' | 'update' | 'confirm'
   drawingId?: string
   name?: string
   version?: string
-  uploader?: string
   owner?: string
-}
-
-export interface SupplementRequestPayload {
-  missingItems: string[]
-  description: string
+  materialIds?: string[]
 }
 
 export interface TechnicalConfirmResponse {

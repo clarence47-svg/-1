@@ -3,10 +3,15 @@ import type { BusinessStatusValue } from './orders'
 export type ProductionFilterKey =
   | 'all'
   | 'pendingMaterial'
+  | 'producing'
+  | 'pendingInbound'
+  | 'completed'
+
+export type ProductionOverallCategory =
+  | 'pendingMaterial'
   | 'pendingProduction'
   | 'producing'
   | 'pendingInbound'
-  | 'exception'
   | 'completed'
 
 export type ProductionMaterialStatus =
@@ -46,7 +51,10 @@ export interface ProductionOrderListItem {
   exception: ProductionStageSummary<ProductionExceptionStatus>
   owner: string
   updatedAt: string
-  category: ProductionFilterKey
+  category: ProductionOverallCategory
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 export type ProductionSummary = Record<ProductionFilterKey, number>
@@ -70,6 +78,13 @@ export interface ProductionOrdersQueryParams {
   endDate?: string
   page: number
   pageSize: number
+}
+
+export type ProductionRejectStage = 'material' | 'production' | 'inbound'
+
+export interface ProductionRejectPayload {
+  stage: ProductionRejectStage
+  reason: string
 }
 
 export interface ProductionPermissions {
@@ -116,6 +131,9 @@ export interface MaterialApplication {
   applicant: string
   operator: string | null
   remark: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 export interface MaterialUsageSummary {
@@ -243,6 +261,9 @@ export interface InboundApplication {
   appliedAt: string
   applicant: string
   remark: string
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
 export interface InboundApplicationsResponse {

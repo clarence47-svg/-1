@@ -14,6 +14,15 @@
 .shipping-inventory-summary .ant-statistic-content { color: #182230; font-size: 21px; font-weight: 650; }
 .shipping-section-card .ant-card-body { padding: 4px 20px 20px; }
 .shipping-section-card .ant-tabs-nav { margin-bottom: 16px; }
+.shipping-product-list { display: flex; flex-direction: column; gap: 12px; }
+.shipping-product-card { border: 1px solid #e6ebf2 !important; background: #fbfcfe; }
+.shipping-product-card .ant-card-body { padding: 16px 18px; }
+.shipping-product-heading { margin-bottom: 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.shipping-product-heading > div:first-child { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.shipping-product-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+.shipping-product-summary .ant-statistic { padding: 10px 11px; background: #fff; border: 1px solid #e8edf4; border-radius: 8px; }
+.shipping-product-summary .ant-statistic-title { color: #7b8797; font-size: 11px; }
+.shipping-product-summary .ant-statistic-content { color: #253347; font-size: 18px; font-weight: 650; }
 .shipping-record-card .ant-card-head { min-height: 52px; padding-inline: 18px; border-bottom-color: #edf1f6; }
 .shipping-record-card .ant-card-head-title { color: #344054; font-size: 13px; font-weight: 650; }
 .shipping-record-card .ant-card-body { padding: 17px 18px; }
@@ -29,4 +38,6 @@
 .shipping-activity-item span { color: #7b8797; font-size: 11px; }
 .shipping-drawer-footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .shipping-drawer-footer .ant-typography { font-size: 11px; }
-@media (max-width: 1200px) { .shipping-inventory-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1200px) { .shipping-inventory-summary, .shipping-product-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.shipping-drawer-title { display: flex; flex-direction: column; gap: 2px; }
+.shipping-drawer-title > small { color: #8a5a1f; font-size: 10px; font-weight: 500; line-height: 1.25; }

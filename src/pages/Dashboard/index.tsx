@@ -31,6 +31,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { getDashboard } from '../../api/dashboard'
 import { DepartmentChart } from '../../components/DepartmentChart'
+import { ContractNumberLink } from '../../components/contracts/ContractDetailDrawer'
 import type {
   BusinessReminder,
   DashboardSummary,
@@ -125,10 +126,10 @@ export const DashboardPage = () => {
       ),
     },
     {
-      title: '订单号',
+      title: '合同编号',
       dataIndex: 'orderNo',
       width: 138,
-      render: (orderNo: string) => <span className="order-number">{orderNo}</span>,
+      render: (orderNo: string, record) => <div className="dashboard-order-source"><ContractNumberLink contractNo={orderNo} className="order-number" />{record.sourceLabel && <small>{record.sourceLabel}</small>}</div>,
     },
     {
       title: '提醒类型',
@@ -297,17 +298,13 @@ export const DashboardPage = () => {
             items={data.activities.map((activity) => ({
               color: activityColors[activity.tone],
               children: (
-                <button
-                  type="button"
-                  className="activity-item"
-                  onClick={() => openFeature(`${activity.orderNo} 动态详情`)}
-                >
+                <div className="activity-item">
                   <span className="activity-main">
-                    <strong>{activity.orderNo}</strong>
+                    <span className="dashboard-order-source"><ContractNumberLink contractNo={activity.orderNo} />{activity.sourceLabel && <small>{activity.sourceLabel}</small>}</span>
                     <span>{activity.content}</span>
                   </span>
                   <time>{activity.time}</time>
-                </button>
+                </div>
               ),
             }))}
           />

@@ -1,4 +1,7 @@
 import type {
+  ContractDetail,
+  CreateOrderPayload,
+  OrderListItem,
   OrderStageKey,
   OrdersQueryParams,
   OrdersResponse,
@@ -21,6 +24,16 @@ const stageResourceMap: Record<OrderStageKey, string> = {
 
 export const getOrders = async (params: OrdersQueryParams): Promise<OrdersResponse> => {
   const { data } = await apiClient.get<OrdersResponse>('/orders', { params })
+  return data
+}
+
+export const createOrder = async (payload: CreateOrderPayload): Promise<OrderListItem> => {
+  const { data } = await apiClient.post<OrderListItem>('/orders', payload)
+  return data
+}
+
+export const getContractDetail = async (contractNo: string): Promise<ContractDetail> => {
+  const { data } = await apiClient.get<ContractDetail>(`/contracts/${encodeURIComponent(contractNo)}`)
   return data
 }
 

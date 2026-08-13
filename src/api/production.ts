@@ -14,6 +14,7 @@ import type {
   ProductionOrdersResponse,
   ProductionRecordPayload,
   ProductionRecordsResponse,
+  ProductionRejectPayload,
   ReworkPayload,
   ReworkRecord,
 } from '../types/production'
@@ -28,6 +29,17 @@ export const getProductionOrders = async (
 
 export const getProductionOrderDetail = async (orderId: string): Promise<ProductionOrderDetail> => {
   const { data } = await apiClient.get<ProductionOrderDetail>(`/production/orders/${orderId}`)
+  return data
+}
+
+export const rejectProductionStage = async (
+  orderId: string,
+  payload: ProductionRejectPayload,
+): Promise<ProductionOrderDetail> => {
+  const { data } = await apiClient.post<ProductionOrderDetail>(
+    `/production/orders/${orderId}/reject`,
+    payload,
+  )
   return data
 }
 

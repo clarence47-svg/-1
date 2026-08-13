@@ -3,6 +3,9 @@
   margin: 0 auto;
 }
 
+.technical-order-source { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.technical-order-source > span { color: #8a5a1f; font-size: 9px; line-height: 1.25; }
+
 .technical-page-heading {
   margin-bottom: 20px;
   display: flex;
@@ -28,7 +31,7 @@
 .technical-stat-grid {
   margin-bottom: 18px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 13px;
 }
 
@@ -93,19 +96,9 @@
   background: #fff7e8;
 }
 
-.technical-stat-card.stat-supplement .technical-stat-icon {
-  color: #c35b22;
-  background: #fff1e9;
-}
-
 .technical-stat-card.stat-confirmed .technical-stat-icon {
   color: #218658;
   background: #eaf7f0;
-}
-
-.technical-stat-card.stat-reconfirm .technical-stat-icon {
-  color: #7b4cb2;
-  background: #f6efff;
 }
 
 .technical-filter-card,
@@ -162,13 +155,26 @@
 }
 
 .technical-table-heading h4.ant-typography {
-  margin-bottom: 4px;
+  margin: 0;
   color: #182230;
   font-size: 17px;
 }
 
-.technical-table-heading span.ant-typography {
-  font-size: 12px;
+.technical-table-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.technical-table-help {
+  color: #98a2b3;
+  font-size: 15px;
+  cursor: help;
+  transition: color .18s ease;
+}
+
+.technical-table-help:hover {
+  color: #246bfd;
 }
 
 .technical-table-count {

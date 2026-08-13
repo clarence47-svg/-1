@@ -1,12 +1,17 @@
 import { delay, http, HttpResponse } from 'msw'
 import type { LoginRequest, LoginResponse } from '../types/auth'
 import type { DashboardResponse } from '../types/dashboard'
-import type { OrderOverallStatus, OrderStageKey, OrdersResponse } from '../types/orders'
-import { getMockStageRecords, orders, quantityChangesByOrder } from './orderData'
+import type { CreateOrderPayload, OrderListItem, OrderOverallStatus, OrderStageKey, OrdersResponse } from '../types/orders'
+import { getContractDetailByNo, getMockStageRecords, orders, quantityChangesByOrder } from './orderData'
+import { invoiceHandlers } from './invoices'
 import { getProductionBatchRecords, getProductionMaterialRecords, productionHandlers } from './production'
+import { receivableHandlers } from './receivables'
 import { shippingHandlers } from './shipping'
 import { technicalPreparationHandlers } from './technicalPreparation'
+import { afterSalesHandlers } from './afterSales'
 import { warehouseHandlers } from './warehouse'
+import { personnelAttendanceHandlers } from './personnelAttendance'
+import { salaryHandlers } from './salary'
 
 const dashboardData: DashboardResponse = {
   summary: {
@@ -26,7 +31,7 @@ const dashboardData: DashboardResponse = {
       id: 'R001',
       priority: 'high',
       category: 'finance',
-      orderNo: 'DD202608001',
+      orderNo: 'HT202608001',
       type: '收款逾期',
       content: '已逾期3天，剩余未收款 ¥30,000',
       owner: '财务',
@@ -37,7 +42,7 @@ const dashboardData: DashboardResponse = {
       id: 'R002',
       priority: 'medium',
       category: 'warehouse',
-      orderNo: 'DD202608005',
+      orderNo: 'HT202608005',
       type: '待入库',
       content: '已生产80件，已入库50件，待入库30件',
       owner: '仓库',
@@ -48,7 +53,7 @@ const dashboardData: DashboardResponse = {
       id: 'R003',
       priority: 'medium',
       category: 'warehouse',
-      orderNo: 'DD202608008',
+      orderNo: 'HT202608008',
       type: '待发货',
       content: '已入库100件，已发货50件',
       owner: '仓库',
@@ -59,7 +64,7 @@ const dashboardData: DashboardResponse = {
       id: 'R004',
       priority: 'high',
       category: 'approval',
-      orderNo: 'DD202608012',
+      orderNo: 'HT202608012',
       type: '出货审批',
       content: '仓库已提交出货申请',
       owner: '管理员',
@@ -70,7 +75,7 @@ const dashboardData: DashboardResponse = {
       id: 'R005',
       priority: 'low',
       category: 'production',
-      orderNo: 'DD202608016',
+      orderNo: 'HT202608016',
       type: '生产进度',
       content: '第1批次已完成，等待质检确认',
       owner: '生产',
@@ -81,12 +86,13 @@ const dashboardData: DashboardResponse = {
       id: 'R006',
       priority: 'medium',
       category: 'afterSales',
-      orderNo: 'DD202607026',
+      orderNo: 'HT202607026',
       type: '售后处理',
       content: '客户反馈3件产品外观异常，等待责任部门处理',
       owner: '售后',
       time: '昨天 15:10',
       action: '查看',
+      sourceLabel: '售后返修',
     },
   ],
   departmentSummary: [
@@ -99,28 +105,28 @@ const dashboardData: DashboardResponse = {
   activities: [
     {
       id: 'A001',
-      orderNo: 'DD001',
+      orderNo: 'HT202608001',
       content: '完成第2批入库 30件',
       time: '14:32',
       tone: 'green',
     },
     {
       id: 'A002',
-      orderNo: 'DD005',
+      orderNo: 'HT202608005',
       content: '财务登记收款 ¥10,000',
       time: '13:48',
       tone: 'blue',
     },
     {
       id: 'A003',
-      orderNo: 'DD008',
+      orderNo: 'HT202608008',
       content: '管理员批准出货申请',
       time: '11:26',
       tone: 'orange',
     },
     {
       id: 'A004',
-      orderNo: 'DD012',
+      orderNo: 'HT202608012',
       content: '执行数量由100调整为110',
       time: '09:15',
       tone: 'gray',
@@ -214,10 +220,82 @@ export const handlers = [
 
     return HttpResponse.json(response)
   }),
+  http.post('/api/orders', async ({ request }) => {
+    await delay(480)
+
+    if (!isAuthorized(request)) {
+      return HttpResponse.json({ message: '登录状态已失效' }, { status: 401 })
+    }
+
+    const payload = await request.json() as CreateOrderPayload
+    const contractNo = payload.contractNo?.trim()
+    if (!contractNo || !payload.buyerName?.trim() || !payload.settlementMethod?.trim() || !payload.deliveryDate) {
+      return HttpResponse.json({ message: '请完整填写订单基础信息' }, { status: 400 })
+    }
+    if (orders.some((order) => order.contractNo === contractNo)) {
+      return HttpResponse.json({ message: '合同编号已存在' }, { status: 409 })
+    }
+    if (!payload.products?.length || payload.products.some((product) => !product.nameModel?.trim() || !product.specification?.trim() || product.unitPrice <= 0 || product.quantity <= 0 || product.amount <= 0)) {
+      return HttpResponse.json({ message: '请完整填写至少一个产品明细' }, { status: 400 })
+    }
+
+    const createdAt = new Date().toISOString().slice(0, 16).replace('T', ' ')
+    const totalQuantity = payload.products.reduce((total, product) => total + product.quantity, 0)
+    const productName = payload.products.map((product) => product.nameModel.trim()).join('、')
+    const newOrder: OrderListItem = {
+      id: `O${String(orders.length + 1).padStart(3, '0')}`,
+      orderNo: contractNo,
+      contractNo,
+      customerName: payload.buyerName.trim(),
+      productName,
+      contractQuantity: totalQuantity,
+      executionQuantity: totalQuantity,
+      salesOwner: '系统管理员',
+      createdAt,
+      deliveryDate: payload.deliveryDate,
+      overallStatus: 'pending',
+      updatedAt: createdAt,
+      products: payload.products.map((product, index) => ({ ...product, id: `OP${Date.now()}-${index + 1}` })),
+      totalPrice: payload.totalPrice,
+      settlementMethod: payload.settlementMethod.trim(),
+      stages: {
+        order: { status: 'pending', updatedAt: createdAt },
+        technical: { status: 'pending', updatedAt: null },
+        material: { status: 'pending', updatedAt: null },
+        production: { status: 'pending', updatedAt: null },
+        inbound: { status: 'pending', updatedAt: null },
+        outbound: { status: 'pending', updatedAt: null },
+        payment: { status: 'pending', updatedAt: null },
+        invoice: { status: 'pending', updatedAt: null },
+        afterSales: { status: 'pending', updatedAt: null },
+      },
+    }
+    orders.unshift(newOrder)
+    return HttpResponse.json(newOrder, { status: 201 })
+  }),
+  http.get('/api/contracts/:contractNo', async ({ params, request }) => {
+    await delay(320)
+
+    if (!isAuthorized(request)) {
+      return HttpResponse.json({ message: '登录状态已失效' }, { status: 401 })
+    }
+
+    const detail = getContractDetailByNo(decodeURIComponent(String(params.contractNo)))
+    if (!detail) {
+      return HttpResponse.json({ message: '合同详细信息不存在' }, { status: 404 })
+    }
+
+    return HttpResponse.json(detail)
+  }),
   ...warehouseHandlers,
   ...productionHandlers,
   ...technicalPreparationHandlers,
   ...shippingHandlers,
+  ...receivableHandlers,
+  ...invoiceHandlers,
+  ...afterSalesHandlers,
+  ...personnelAttendanceHandlers,
+  ...salaryHandlers,
   http.get('/api/orders/:id/:resource', async ({ params, request }) => {
     await delay(420)
 

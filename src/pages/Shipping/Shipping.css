@@ -3,7 +3,7 @@
 .shipping-page-heading .ant-typography { margin: 0; }
 .shipping-page-heading h3.ant-typography { margin-bottom: 6px; color: #182230; font-size: 22px; }
 .shipping-page-heading p.ant-typography { color: #7b8797; font-size: 13px; }
-.shipping-stat-grid { margin-bottom: 18px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.shipping-stat-grid { margin-bottom: 18px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .shipping-stat-card { position: relative; overflow: hidden; border: 1px solid #e7ecf3 !important; cursor: pointer; box-shadow: 0 4px 14px rgb(16 24 40 / 3%); transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
 .shipping-stat-card:hover, .shipping-stat-card.is-active { border-color: #9dbbfa !important; box-shadow: 0 7px 18px rgb(36 107 253 / 10%); transform: translateY(-1px); }
 .shipping-stat-card.is-active::after { position: absolute; right: 14px; bottom: 0; left: 14px; height: 2px; background: #246bfd; border-radius: 2px 2px 0 0; content: ''; }
@@ -12,16 +12,18 @@
 .shipping-stat-card .ant-statistic-title { margin-bottom: 1px; color: #667085; font-size: 12px; white-space: nowrap; }
 .shipping-stat-card .ant-statistic-content { color: #182230; font-size: 23px; font-weight: 650; }
 .shipping-stat-card .ant-typography { display: block; margin-top: 2px; color: #98a2b3; font-size: 10px; line-height: 1.45; }
-.shipping-stat-card.stat-pendingApproval .shipping-stat-icon, .shipping-stat-card.stat-pendingShipment .shipping-stat-icon, .shipping-stat-card.stat-partial .shipping-stat-icon { color: #a56816; background: #fff7e8; }
-.shipping-stat-card.stat-shipped .shipping-stat-icon { color: #218658; background: #eaf7f0; }
+.shipping-stat-card.stat-pendingApproval .shipping-stat-icon, .shipping-stat-card.stat-pendingShipmentGroup .shipping-stat-icon { color: #a56816; background: #fff7e8; }
 .shipping-stat-card.stat-exception .shipping-stat-icon { color: #c64040; background: #fff1f1; }
+.shipping-stat-card.stat-shipped .shipping-stat-icon { color: #218658; background: #eaf7f0; }
 .shipping-filter-card, .shipping-table-card { border: 1px solid #e7ecf3 !important; box-shadow: 0 4px 16px rgb(16 24 40 / 3%); }
 .shipping-filter-card { margin-bottom: 18px; }
 .shipping-filter-card .ant-card-body { padding: 18px 20px; }
-.shipping-filter-form { display: grid; grid-template-columns: minmax(220px, 1.45fr) repeat(4, minmax(126px, .72fr)) minmax(225px, 1fr) auto; align-items: center; gap: 10px; }
+.shipping-filter-form { display: grid; grid-template-columns: minmax(320px, 1.4fr) minmax(300px, 1fr) auto; align-items: center; gap: 10px; }
 .shipping-filter-form .ant-form-item { margin: 0; }
 .shipping-filter-form .ant-select, .shipping-filter-form .ant-picker, .shipping-filter-form .ant-input-affix-wrapper { width: 100%; }
+.shipping-filter-form .ant-picker, .shipping-filter-form .ant-input-affix-wrapper { height: 42px; }
 .shipping-filter-actions { display: flex; gap: 8px; white-space: nowrap; }
+.shipping-filter-actions .ant-btn { min-width: 72px; height: 42px; }
 .shipping-table-card .ant-card-body { padding: 0; }
 .shipping-table-heading { padding: 20px 22px 8px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .shipping-table-heading .ant-typography { margin: 0; }
@@ -29,8 +31,6 @@
 .shipping-table-heading span.ant-typography { font-size: 12px; }
 .shipping-order-count { display: flex; align-items: center; gap: 6px; color: #7b8797; font-size: 12px; white-space: nowrap; }
 .shipping-order-count .anticon { color: #3f6fbd; font-size: 16px; }
-.shipping-tabs { margin: 0 22px; }
-.shipping-tabs .ant-tabs-nav { margin-bottom: 0; }
 .shipping-status-table { border-top: 1px solid #edf1f6; }
 .shipping-status-table .ant-table-thead > tr > th { padding-block: 12px; color: #526071; font-size: 12px; font-weight: 600; text-align: center; background: #f8fafc; }
 .shipping-status-table .ant-table-tbody > tr > td { padding: 10px 8px; vertical-align: middle; }
@@ -39,10 +39,10 @@
 .shipping-status-table .ant-pagination { margin-inline: 22px; }
 .shipping-order-link { padding: 4px 2px; color: #2459b8; font-size: 13px; font-weight: 650; background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
 .shipping-order-link:hover { color: #1647a0; background: #edf4ff; }
-.shipping-customer-cell { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-.shipping-customer-cell strong, .shipping-customer-cell span { max-width: 205px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shipping-customer-cell strong { color: #344054; font-size: 12px; }
-.shipping-customer-cell span { color: #8b95a5; font-size: 11px; }
+.shipping-order-source { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.shipping-order-source > span { color: #8a5a1f; font-size: 9px; line-height: 1.25; }
+.shipping-summary-order-source { display: flex; flex-direction: column; gap: 2px; }
+.shipping-summary-order-source > small { color: #8a5a1f; font-size: 9px; line-height: 1.25; }
 .shipping-available-value { color: #218658; font-weight: 700; }
 .shipping-action-summary { margin-bottom: 18px; padding: 14px 16px; background: #f8fafc; border: 1px solid #e8edf4; border-radius: 9px; }
 .shipping-action-summary .ant-descriptions-item-label { color: #8b95a5; font-size: 11px; }
@@ -51,4 +51,3 @@
 .shipping-action-form .ant-form-item { margin-bottom: 16px; }
 .shipping-action-form .is-wide { grid-column: 1 / -1; }
 .shipping-action-form .ant-input-number, .shipping-action-form .ant-picker, .shipping-action-form .ant-select { width: 100%; }
-@media (max-width: 1550px) { .shipping-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }.shipping-filter-form { grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(125px, .72fr)) minmax(220px, 1fr); }.shipping-filter-actions { grid-column: 1 / -1; justify-content: flex-end; } }

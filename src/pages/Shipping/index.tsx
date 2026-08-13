@@ -1,8 +1,6 @@
 import {
   AuditOutlined,
-  BranchesOutlined,
   CheckCircleOutlined,
-  DownOutlined,
   FileSearchOutlined,
   InboxOutlined,
   SearchOutlined,
@@ -10,11 +8,9 @@ import {
   WarningOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, DatePicker, Descriptions, Dropdown, Form, Input, InputNumber, Modal, Select, Space, Statistic, Table, Tabs, Typography } from 'antd'
-import type { MenuProps } from 'antd'
+import { App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber, Modal, Select, Statistic, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
   approveShippingApplication,
   cancelShippingApplication,
@@ -25,14 +21,15 @@ import {
   getShippingOrders,
   rejectShippingApplication,
 } from '../../api/shipping'
+import { BusinessStatus } from '../../components/BusinessStatus'
+import { ContractNumberLink } from '../../components/contracts/ContractDetailDrawer'
 import { ShippingManagementDrawer } from '../../components/shipping/ShippingManagementDrawer'
-import { ShippingStatusCell, shippingStatusLabels } from '../../components/shipping/ShippingStatusCell'
+import { ShippingStatusCell } from '../../components/shipping/ShippingStatusCell'
 import type {
   ShippingApplication,
-  ShippingApprovalStatus,
+  ShippingDrawerSection,
   ShippingExceptionStatus,
   ShippingExceptionType,
-  ShippingFilterKey,
   ShippingOrderListItem,
   ShippingOrdersQueryParams,
   ShippingStatus,
@@ -47,10 +44,6 @@ interface DateInputValue {
 
 interface FilterValues {
   keyword?: string
-  shippingStatus?: ShippingStatus
-  approvalStatus?: ShippingApprovalStatus
-  owner?: string
-  hasException?: boolean
   dateRange?: [DateInputValue | null, DateInputValue | null]
 }
 
@@ -99,36 +92,17 @@ interface ExceptionFormValues {
   remark?: string
 }
 
-type SummaryCardKey = Exclude<ShippingFilterKey, 'all'>
+type SummaryCardKey = 'available' | 'pendingApproval' | 'pendingShipmentGroup' | 'exception' | 'shipped'
 
 const pageSize = 8
 
 const summaryItems: Array<{ key: SummaryCardKey; label: string; description: string; icon: React.ReactNode }> = [
-  { key: 'available', label: '可申请发货', description: '已有成品库存且未被占用', icon: <InboxOutlined /> },
+  { key: 'available', label: '可发货', description: '已有成品库存且未被占用', icon: <InboxOutlined /> },
   { key: 'pendingApproval', label: '待审批', description: '仓库已提交出货申请', icon: <AuditOutlined /> },
-  { key: 'pendingShipment', label: '待发货', description: '审批通过并已占用库存', icon: <SendOutlined /> },
-  { key: 'partial', label: '部分发货', description: '已产生一次或多次分批发货', icon: <BranchesOutlined /> },
-  { key: 'shipped', label: '已发货', description: '累计发货达到执行数量', icon: <CheckCircleOutlined /> },
+  { key: 'pendingShipmentGroup', label: '待发货', description: '包含待发货与部分发货订单', icon: <SendOutlined /> },
   { key: 'exception', label: '发货异常', description: '存在数量、产品或物流异常', icon: <WarningOutlined /> },
+  { key: 'shipped', label: '已发货', description: '累计发货已达到执行数量', icon: <CheckCircleOutlined /> },
 ]
-
-const tabItems: Array<{ key: ShippingFilterKey; label: string }> = [
-  { key: 'all', label: '全部' },
-  { key: 'available', label: '可申请' },
-  { key: 'pendingApproval', label: '待审批' },
-  { key: 'pendingShipment', label: '待发货' },
-  { key: 'partial', label: '部分发货' },
-  { key: 'shipped', label: '已发货' },
-  { key: 'exception', label: '异常' },
-]
-
-const approvalStatusLabels: Record<ShippingApprovalStatus, string> = {
-  none: '暂无申请',
-  pending: '待审批',
-  approved: '已通过',
-  rejected: '已驳回',
-  cancelled: '已取消',
-}
 
 const exceptionTypeLabels: Record<ShippingExceptionType, string> = {
   quantity: '发货数量异常',
@@ -136,6 +110,12 @@ const exceptionTypeLabels: Record<ShippingExceptionType, string> = {
   logistics: '物流异常',
   address: '地址异常',
   other: '其他',
+}
+
+const exceptionStatusLabels: Record<ShippingExceptionStatus, string> = {
+  pending: '待处理',
+  processing: '处理中',
+  completed: '已完成',
 }
 
 const currentDateTime = (): string => {
@@ -146,7 +126,6 @@ const currentDateTime = (): string => {
 
 export const ShippingPage = () => {
   const { message, modal } = App.useApp()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const currentUserName = getAuthUser()?.name ?? '系统管理员'
   const [filterForm] = Form.useForm<FilterValues>()
@@ -155,13 +134,13 @@ export const ShippingPage = () => {
   const [shipForm] = Form.useForm<ShipFormValues>()
   const [cancelForm] = Form.useForm<CancelFormValues>()
   const [exceptionForm] = Form.useForm<ExceptionFormValues>()
-  const [filters, setFilters] = useState<ShippingOrdersQueryParams>({ category: 'all', page: 1, pageSize })
-  const [activeTab, setActiveTab] = useState<ShippingFilterKey>('all')
-  const [activeSummary, setActiveSummary] = useState<SummaryCardKey | null>(null)
-  const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null)
+  const [filters, setFilters] = useState<ShippingOrdersQueryParams>({ category: 'available', page: 1, pageSize })
+  const [activeSummary, setActiveSummary] = useState<SummaryCardKey>('available')
+  const [drawerState, setDrawerState] = useState<{ orderId: string; section: ShippingDrawerSection } | null>(null)
   const [applyOrder, setApplyOrder] = useState<ShippingOrderListItem | null>(null)
   const [rejectApplication, setRejectApplication] = useState<ShippingApplication | null>(null)
   const [shipApplication, setShipApplication] = useState<ShippingApplication | null>(null)
+  const [directShipOrder, setDirectShipOrder] = useState<ShippingOrderListItem | null>(null)
   const [cancelApplication, setCancelApplication] = useState<ShippingApplication | null>(null)
   const [exceptionTarget, setExceptionTarget] = useState<{ orderId: string; shipmentRecordId?: string } | null>(null)
   const actualShippingQuantity = Form.useWatch('actualQuantity', shipForm)
@@ -226,7 +205,38 @@ export const ShippingPage = () => {
       differenceReason: values.differenceReason?.trim() || undefined,
       remark: values.remark?.trim() || '',
     }),
-    onSuccess: async () => { message.success('发货已确认，成品库存与占用数量已同步扣减'); setShipApplication(null); shipForm.resetFields(); await invalidateShipping() },
+    onSuccess: async () => { message.success('发货已确认，系统已自动判断为部分发货或已发货'); setShipApplication(null); setDirectShipOrder(null); shipForm.resetFields(); await invalidateShipping() },
+    onError: (error) => message.error(getErrorMessage(error, '确认发货失败')),
+  })
+
+  const directShipMutation = useMutation({
+    mutationFn: async ({ order, values }: { order: ShippingOrderListItem; values: ShipFormValues }) => {
+      const application = await createShippingApplication(order.id, {
+        requestedQuantity: values.actualQuantity,
+        receivingCompany: order.customerName,
+        consignee: '客户收货人',
+        phone: '-',
+        address: '客户约定收货地址',
+        expectedShippingDate: values.shippedAt.format('YYYY-MM-DD'),
+        logisticsMethod: values.transportMethod,
+        remark: values.remark?.trim() || '',
+        applicant: `仓库 · ${currentUserName}`,
+      })
+      const approvedApplication = await approveShippingApplication(application.id, {
+        approver: `管理员 · ${currentUserName}`,
+        remark: '由待发货页面直接发货并自动审批',
+      })
+      return confirmShipment(approvedApplication.id, {
+        actualQuantity: values.actualQuantity,
+        shippedAt: values.shippedAt.format('YYYY-MM-DD HH:mm'),
+        logisticsCompany: values.logisticsCompany.trim(),
+        logisticsNo: values.logisticsNo.trim(),
+        transportMethod: values.transportMethod,
+        shipper: values.shipper.trim(),
+        remark: values.remark?.trim() || '',
+      })
+    },
+    onSuccess: async () => { message.success('发货已确认，系统已自动判断为部分发货或已发货'); setDirectShipOrder(null); shipForm.resetFields(); await invalidateShipping() },
     onError: (error) => message.error(getErrorMessage(error, '确认发货失败')),
   })
 
@@ -237,8 +247,8 @@ export const ShippingPage = () => {
       operatedAt: values.operatedAt,
       remark: values.remark?.trim() || '',
     }),
-    onSuccess: async () => { message.success('出货申请已取消，相关占用库存已释放'); setCancelApplication(null); cancelForm.resetFields(); await invalidateShipping() },
-    onError: (error) => message.error(getErrorMessage(error, '取消申请失败')),
+    onSuccess: async () => { message.success('出货申请已撤回，相关占用库存已释放'); setCancelApplication(null); cancelForm.resetFields(); await invalidateShipping() },
+    onError: (error) => message.error(getErrorMessage(error, '撤回申请失败')),
   })
 
   const exceptionMutation = useMutation({
@@ -269,11 +279,23 @@ export const ShippingPage = () => {
   }
 
   const openShip = (application: ShippingApplication): void => {
+    setDirectShipOrder(null)
     setShipApplication(application)
     shipForm.resetFields()
     shipForm.setFieldsValue({
       actualQuantity: application.approvedQuantity ?? application.requestedQuantity,
       transportMethod: application.logisticsMethod,
+      shipper: currentUserName,
+    })
+  }
+
+  const openDirectShip = (order: ShippingOrderListItem): void => {
+    setShipApplication(null)
+    setDirectShipOrder(order)
+    shipForm.resetFields()
+    shipForm.setFieldsValue({
+      actualQuantity: Math.min(order.availableQuantity, Math.max(1, order.executionQuantity - order.shippedQuantity)),
+      transportMethod: '公路运输',
       shipper: currentUserName,
     })
   }
@@ -320,25 +342,13 @@ export const ShippingPage = () => {
 
   const selectSummary = (key: SummaryCardKey): void => {
     setActiveSummary(key)
-    setActiveTab(key)
     setFilters((current) => ({ ...current, category: key, page: 1 }))
-  }
-
-  const changeTab = (key: string): void => {
-    const category = key as ShippingFilterKey
-    setActiveTab(category)
-    setActiveSummary(category === 'all' ? null : category)
-    setFilters((current) => ({ ...current, category, page: 1 }))
   }
 
   const submitFilters = (values: FilterValues): void => {
     setFilters((current) => ({
       ...current,
       keyword: values.keyword?.trim() || undefined,
-      shippingStatus: values.shippingStatus,
-      approvalStatus: values.approvalStatus,
-      owner: values.owner,
-      hasException: values.hasException,
       startDate: values.dateRange?.[0]?.format('YYYY-MM-DD'),
       endDate: values.dateRange?.[1]?.format('YYYY-MM-DD'),
       page: 1,
@@ -347,42 +357,79 @@ export const ShippingPage = () => {
 
   const resetFilters = (): void => {
     filterForm.resetFields()
-    setActiveTab('all')
-    setActiveSummary(null)
-    setFilters({ category: 'all', page: 1, pageSize })
+    setActiveSummary('available')
+    setFilters({ category: 'available', page: 1, pageSize })
   }
 
-  const buildOperationItems = (order: ShippingOrderListItem): MenuProps['items'] => {
-    const items: MenuProps['items'] = []
-    if (order.availableQuantity > 0) items.push({ key: 'apply', label: '申请发货', onClick: () => openApply(order) })
-    if (order.shippingStatus === 'pendingApproval') {
-      items.push({ key: 'approve', label: '审批通过', onClick: () => void loadApplication(order, 'pendingApproval', approveApplication) })
-      items.push({ key: 'reject', label: '审批驳回', danger: true, onClick: () => void loadApplication(order, 'pendingApproval', openReject) })
+  const openDrawer = (orderId: string, section: ShippingDrawerSection = 'overview'): void => {
+    setDrawerState({ orderId, section })
+  }
+
+  const getStatusSection = (status: ShippingStatus): ShippingDrawerSection => {
+    if (['pendingApproval', 'pendingShipment', 'approvalRejected', 'cancelled'].includes(status)) return 'applications'
+    if (['partial', 'shipped'].includes(status)) return 'shipments'
+    if (['shippingException', 'logisticsException'].includes(status)) return 'exceptions'
+    return 'overview'
+  }
+
+  const openShipmentForOrder = async (order: ShippingOrderListItem): Promise<void> => {
+    try {
+      const detail = await getShippingOrderDetail(order.id)
+      const application = detail.applications.find((item) => item.status === 'pendingShipment')
+      if (application) {
+        openShip(application)
+        return
+      }
+      if (detail.availableQuantity > 0) {
+        openDirectShip(detail)
+        return
+      }
+      message.warning('当前订单没有可发货数量')
+    } catch (error) {
+      message.error(getErrorMessage(error, '发货信息加载失败'))
     }
-    if (order.reservedQuantity > 0) items.push({ key: 'ship', label: '确认发货', onClick: () => void loadApplication(order, 'pendingShipment', openShip) })
-    if (['pendingApproval', 'pendingShipment'].includes(order.shippingStatus) || order.reservedQuantity > 0) {
-      const cancelStatus: ShippingApplication['status'] = order.reservedQuantity > 0 ? 'pendingShipment' : 'pendingApproval'
-      items.push({ key: 'cancel', label: '取消申请', onClick: () => void loadApplication(order, cancelStatus, openCancel) })
+  }
+
+  const renderExceptionStatus = (order: ShippingOrderListItem) => {
+    const status = order.latestExceptionStatus
+    if (!status) return '-'
+    return (
+      <BusinessStatus
+        stage="outbound"
+        status={status === 'completed' ? 'completed' : status === 'processing' ? 'partial' : 'overdue'}
+        updatedAt={order.updatedAt}
+        label={exceptionStatusLabels[status]}
+        onClick={() => openDrawer(order.id, 'exceptions')}
+      />
+    )
+  }
+
+  const renderOrderAction = (order: ShippingOrderListItem) => {
+    if (activeSummary === 'available') {
+      return <Button type="link" size="small" disabled={order.availableQuantity <= 0} onClick={() => openApply(order)}>申请</Button>
     }
-    items.push({ type: 'divider' })
-    items.push({ key: 'exception', label: '报告异常', danger: true, onClick: () => openException(order.id) })
-    items.push({ key: 'records', label: '查看发货记录', onClick: () => setDrawerOrderId(order.id) })
-    items.push({ key: 'order', label: '查看完整订单', onClick: () => navigate('/orders') })
-    items.push({ key: 'flow', label: '查看全流程状态', onClick: () => setDrawerOrderId(order.id) })
-    return items
+    if (activeSummary === 'pendingApproval') {
+      return <Button type="link" size="small" danger onClick={() => void loadApplication(order, 'pendingApproval', openCancel)}>撤回</Button>
+    }
+    if (activeSummary === 'pendingShipmentGroup') {
+      return <Button type="link" size="small" onClick={() => void openShipmentForOrder(order)}>发货</Button>
+    }
+    if (activeSummary === 'exception') {
+      return <Button type="link" size="small" onClick={() => openDrawer(order.id, 'exceptions')}>查看异常</Button>
+    }
+    return <Button type="link" size="small" danger onClick={() => openException(order.id)}>异常</Button>
   }
 
   const columns: ColumnsType<ShippingOrderListItem> = [
-    { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 145, fixed: 'left', align: 'center', render: (value: string, order) => <button type="button" className="shipping-order-link" onClick={() => setDrawerOrderId(order.id)}>{value}</button> },
-    { title: '客户 / 产品', key: 'customerProduct', width: 230, align: 'center', render: (_, order) => <div className="shipping-customer-cell"><strong>{order.customerName}</strong><span>{order.productName}</span></div> },
+    { title: '合同编号', dataIndex: 'orderNo', key: 'orderNo', width: 160, fixed: 'left', align: 'center', render: (value: string, order) => <div className="shipping-order-source"><ContractNumberLink contractNo={value} className="shipping-order-link" />{order.sourceLabel && <span>{order.sourceLabel}</span>}</div> },
+    { title: activeSummary === 'exception' ? '异常状态' : '发货状态', dataIndex: 'shippingStatus', key: 'shippingStatus', width: 145, fixed: 'left', align: 'center', render: (status: ShippingStatus, order) => activeSummary === 'exception' ? renderExceptionStatus(order) : <ShippingStatusCell status={status} updatedAt={order.updatedAt} onClick={() => openDrawer(order.id, getStatusSection(status))} /> },
     { title: '执行数量', dataIndex: 'executionQuantity', key: 'executionQuantity', width: 88, align: 'center' },
     { title: '已入库', dataIndex: 'inboundQuantity', key: 'inboundQuantity', width: 82, align: 'center' },
     { title: '已发货', dataIndex: 'shippedQuantity', key: 'shippedQuantity', width: 82, align: 'center' },
     { title: '可发货', dataIndex: 'availableQuantity', key: 'availableQuantity', width: 82, align: 'center', render: (value: number) => <span className={value > 0 ? 'shipping-available-value' : ''}>{value}</span> },
-    { title: '发货状态', dataIndex: 'shippingStatus', key: 'shippingStatus', width: 128, align: 'center', render: (status: ShippingStatus, order) => <ShippingStatusCell status={status} updatedAt={order.updatedAt} onClick={() => setDrawerOrderId(order.id)} /> },
     { title: '最近发货时间', dataIndex: 'latestShipmentAt', key: 'latestShipmentAt', width: 125, align: 'center', render: (value: string | null) => value ? value.slice(5, 16) : '-' },
     { title: '负责人', dataIndex: 'owner', key: 'owner', width: 92, align: 'center' },
-    { title: '操作', key: 'actions', width: 168, fixed: 'right', align: 'center', render: (_, order) => <Space size={6}><Button size="small" onClick={() => setDrawerOrderId(order.id)}>查看</Button><Dropdown menu={{ items: buildOperationItems(order) }} trigger={['click']}><Button size="small">操作 <DownOutlined /></Button></Dropdown></Space> },
+    { title: '操作', key: 'actions', width: 132, fixed: 'right', align: 'center', render: (_, order) => renderOrderAction(order) },
   ]
 
   return (
@@ -403,11 +450,7 @@ export const ShippingPage = () => {
 
       <Card className="shipping-filter-card">
         <Form form={filterForm} onFinish={submitFilters} className="shipping-filter-form">
-          <Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索订单号 / 客户 / 产品" /></Form.Item>
-          <Form.Item name="shippingStatus"><Select allowClear placeholder="发货状态" options={Object.entries(shippingStatusLabels).map(([value, label]) => ({ value, label }))} /></Form.Item>
-          <Form.Item name="approvalStatus"><Select allowClear placeholder="审批状态" options={Object.entries(approvalStatusLabels).map(([value, label]) => ({ value, label }))} /></Form.Item>
-          <Form.Item name="owner"><Select allowClear placeholder="发货负责人" options={['张三', '王五', '林海', '周楠'].map((value) => ({ value, label: value }))} /></Form.Item>
-          <Form.Item name="hasException"><Select allowClear placeholder="是否存在异常" options={[{ value: true, label: '存在异常' }, { value: false, label: '无异常' }]} /></Form.Item>
+          <Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索合同编号 / 客户 / 产品" /></Form.Item>
           <Form.Item name="dateRange"><DatePicker.RangePicker placeholder={['更新开始日期', '更新结束日期']} /></Form.Item>
           <div className="shipping-filter-actions"><Button htmlType="submit" type="primary">查询</Button><Button onClick={resetFilters}>重置</Button></div>
         </Form>
@@ -418,13 +461,12 @@ export const ShippingPage = () => {
           <div><Typography.Title level={4}>订单发货状态</Typography.Title><Typography.Text type="secondary">一行一个订单，点击状态查看审批、批次、物流与异常详情</Typography.Text></div>
           <div className="shipping-order-count"><FileSearchOutlined /><span>共 {ordersQuery.data?.total ?? 0} 个订单</span></div>
         </div>
-        <Tabs activeKey={activeTab} onChange={changeTab} items={tabItems.map((item) => ({ key: item.key, label: item.label }))} className="shipping-tabs" />
         <Table<ShippingOrderListItem>
           rowKey="id"
           columns={columns}
           dataSource={ordersQuery.data?.items ?? []}
           loading={ordersQuery.isLoading}
-          scroll={{ x: 1260 }}
+          scroll={{ x: 1000 }}
           className="shipping-status-table"
           locale={{ emptyText: '暂无符合条件的发货订单' }}
           pagination={{
@@ -440,8 +482,9 @@ export const ShippingPage = () => {
       </Card>
 
       <ShippingManagementDrawer
-        orderId={drawerOrderId}
-        onClose={() => setDrawerOrderId(null)}
+        orderId={drawerState?.orderId ?? null}
+        initialSection={drawerState?.section ?? 'overview'}
+        onClose={() => setDrawerState(null)}
         onApply={openApply}
         onApprove={approveApplication}
         onReject={openReject}
@@ -451,7 +494,7 @@ export const ShippingPage = () => {
       />
 
       <Modal open={Boolean(applyOrder)} title="申请发货" width={720} okText="提交申请" cancelText="取消" confirmLoading={applyMutation.isPending} onCancel={() => setApplyOrder(null)} onOk={() => applyForm.submit()} forceRender destroyOnHidden>
-        {applyOrder && <Descriptions size="small" column={4} className="shipping-action-summary"><Descriptions.Item label="订单号">{applyOrder.orderNo}</Descriptions.Item><Descriptions.Item label="执行数量">{applyOrder.executionQuantity}</Descriptions.Item><Descriptions.Item label="累计入库">{applyOrder.inboundQuantity}</Descriptions.Item><Descriptions.Item label="累计已发货">{applyOrder.shippedQuantity}</Descriptions.Item><Descriptions.Item label="当前已占用">{applyOrder.reservedQuantity}</Descriptions.Item><Descriptions.Item label="当前可发货">{applyOrder.availableQuantity}</Descriptions.Item><Descriptions.Item label="客户" span={2}>{applyOrder.customerName}</Descriptions.Item><Descriptions.Item label="产品" span={4}>{applyOrder.productName}</Descriptions.Item></Descriptions>}
+        {applyOrder && <Descriptions size="small" column={4} className="shipping-action-summary"><Descriptions.Item label="合同编号"><div className="shipping-summary-order-source"><ContractNumberLink contractNo={applyOrder.orderNo} />{applyOrder.sourceLabel && <small>{applyOrder.sourceLabel}</small>}</div></Descriptions.Item><Descriptions.Item label="执行数量">{applyOrder.executionQuantity}</Descriptions.Item><Descriptions.Item label="累计入库">{applyOrder.inboundQuantity}</Descriptions.Item><Descriptions.Item label="累计已发货">{applyOrder.shippedQuantity}</Descriptions.Item><Descriptions.Item label="当前已占用">{applyOrder.reservedQuantity}</Descriptions.Item><Descriptions.Item label="当前可发货">{applyOrder.availableQuantity}</Descriptions.Item><Descriptions.Item label="客户" span={2}>{applyOrder.customerName}</Descriptions.Item><Descriptions.Item label="产品" span={4}>{applyOrder.productName}</Descriptions.Item></Descriptions>}
         <Form form={applyForm} layout="vertical" className="shipping-action-form" onFinish={(values) => applyOrder && applyMutation.mutate({ orderId: applyOrder.id, values })}>
           <Form.Item name="requestedQuantity" label="本次申请发货数量" rules={[{ required: true, message: '请输入本次申请数量' }]}><InputNumber min={1} max={applyOrder?.availableQuantity} precision={0} placeholder={`最多 ${applyOrder?.availableQuantity ?? 0}`} /></Form.Item>
           <Form.Item name="receivingCompany" label="收货单位" rules={[{ required: true, message: '请输入收货单位' }]}><Input /></Form.Item>
@@ -471,10 +514,14 @@ export const ShippingPage = () => {
         </Form>
       </Modal>
 
-      <Modal open={Boolean(shipApplication)} title="确认实际发货" width={620} okText="确认发货" cancelText="取消" confirmLoading={shipMutation.isPending} onCancel={() => setShipApplication(null)} onOk={() => shipForm.submit()} forceRender destroyOnHidden>
+      <Modal open={Boolean(shipApplication || directShipOrder)} title="确认实际发货" width={620} okText="确认发货" cancelText="取消" confirmLoading={shipMutation.isPending || directShipMutation.isPending} onCancel={() => { setShipApplication(null); setDirectShipOrder(null) }} onOk={() => shipForm.submit()} forceRender destroyOnHidden>
         {shipApplication && <Descriptions size="small" column={2} className="shipping-action-summary"><Descriptions.Item label="申请编号">{shipApplication.applicationNo}</Descriptions.Item><Descriptions.Item label="批准数量">{shipApplication.approvedQuantity}</Descriptions.Item><Descriptions.Item label="收货单位" span={2}>{shipApplication.receivingCompany}</Descriptions.Item></Descriptions>}
-        <Form form={shipForm} layout="vertical" className="shipping-action-form" onFinish={(values) => shipApplication && shipMutation.mutate({ application: shipApplication, values })}>
-          <Form.Item name="actualQuantity" label="实际发货数量" rules={[{ required: true, message: '请输入实际发货数量' }]}><InputNumber min={1} precision={0} /></Form.Item>
+        {directShipOrder && <Descriptions size="small" column={3} className="shipping-action-summary"><Descriptions.Item label="合同编号"><div className="shipping-summary-order-source"><ContractNumberLink contractNo={directShipOrder.orderNo} />{directShipOrder.sourceLabel && <small>{directShipOrder.sourceLabel}</small>}</div></Descriptions.Item><Descriptions.Item label="累计已发货">{directShipOrder.shippedQuantity}</Descriptions.Item><Descriptions.Item label="当前可发货">{directShipOrder.availableQuantity}</Descriptions.Item></Descriptions>}
+        <Form form={shipForm} layout="vertical" className="shipping-action-form" onFinish={(values) => {
+          if (shipApplication) shipMutation.mutate({ application: shipApplication, values })
+          else if (directShipOrder) directShipMutation.mutate({ order: directShipOrder, values })
+        }}>
+          <Form.Item name="actualQuantity" label="实际发货数量" rules={[{ required: true, message: '请输入实际发货数量' }]}><InputNumber min={1} max={directShipOrder?.availableQuantity} precision={0} /></Form.Item>
           <Form.Item name="shippedAt" label="发货日期" rules={[{ required: true, message: '请选择发货日期' }]}><DatePicker showTime format="YYYY-MM-DD HH:mm" /></Form.Item>
           <Form.Item name="logisticsCompany" label="物流公司" rules={[{ required: true, message: '请输入物流公司' }]}><Input /></Form.Item>
           <Form.Item name="logisticsNo" label="物流单号" rules={[{ required: true, message: '请输入物流单号' }]}><Input /></Form.Item>
@@ -485,9 +532,9 @@ export const ShippingPage = () => {
         </Form>
       </Modal>
 
-      <Modal open={Boolean(cancelApplication)} title="取消出货申请" okText="确认取消" cancelText="返回" confirmLoading={cancelMutation.isPending} onCancel={() => setCancelApplication(null)} onOk={() => cancelForm.submit()} forceRender destroyOnHidden>
+      <Modal open={Boolean(cancelApplication)} title="撤回出货申请" okText="确认撤回" cancelText="返回" confirmLoading={cancelMutation.isPending} onCancel={() => setCancelApplication(null)} onOk={() => cancelForm.submit()} forceRender destroyOnHidden>
         <Form form={cancelForm} layout="vertical" onFinish={(values) => cancelApplication && cancelMutation.mutate({ application: cancelApplication, values })}>
-          <Form.Item name="reason" label="取消原因" rules={[{ required: true, message: '请填写取消原因' }]}><Input.TextArea rows={3} /></Form.Item>
+          <Form.Item name="reason" label="撤回原因" rules={[{ required: true, message: '请填写撤回原因' }]}><Input.TextArea rows={3} /></Form.Item>
           <Form.Item name="operator" label="操作人" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="operatedAt" label="操作时间" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="remark" label="备注"><Input.TextArea rows={2} /></Form.Item>

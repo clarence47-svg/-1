@@ -1,20 +1,18 @@
-import type { ProductionFilterKey } from '../../types/production'
+import type { ProductionOverallCategory } from '../../types/production'
 import './ProductionOverallStatus.css'
 
 interface ProductionOverallStatusProps {
-  category: ProductionFilterKey
+  category: ProductionOverallCategory
   updatedAt: string | null
   onClick?: () => void
   compact?: boolean
 }
 
-const statusLabels: Record<ProductionFilterKey, string> = {
-  all: '全部',
+const statusLabels: Record<ProductionOverallCategory, string> = {
   pendingMaterial: '待领料',
   pendingProduction: '生产中',
   producing: '生产中',
   pendingInbound: '待入库',
-  exception: '异常 / 返工',
   completed: '生产完成',
 }
 

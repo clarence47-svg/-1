@@ -1,8 +1,8 @@
-import { CheckCircleOutlined, FileSearchOutlined, SearchOutlined, WarningOutlined } from '@ant-design/icons'
+import { ClockCircleOutlined, DatabaseOutlined, FileSearchOutlined, InboxOutlined, SearchOutlined, SwapOutlined, WarningOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, DatePicker, Form, Input, InputNumber, Modal, Select, Space, Statistic, Table, Tabs, Typography } from 'antd'
+import { App, Button, Card, DatePicker, Form, Input, InputNumber, Modal, Select, Space, Statistic, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   approveWarehouseTask,
   createInventoryAdjustment,
@@ -17,6 +17,7 @@ import {
   rejectWarehouseTask,
 } from '../../api/warehouse'
 import { WarehouseManagementDrawer, type WarehouseDrawerTarget } from '../../components/warehouse/WarehouseManagementDrawer'
+import { ContractNumberLink } from '../../components/contracts/ContractDetailDrawer'
 import { WarehouseInventoryStatusCell, WarehouseStatusCell, warehouseInventoryStatusLabels, warehouseOperationLabels } from '../../components/warehouse/WarehouseStatusCell'
 import type {
   InventoryAdjustmentPayload,
@@ -28,6 +29,7 @@ import type {
   WarehouseOperationType,
   WarehouseProduct,
   WarehouseProductQueryParams,
+  WarehouseSummary,
   WarehouseTabKey,
   WarehouseTask,
   WarehouseTaskQueryParams,
@@ -92,11 +94,14 @@ const adjustmentTypeLabels: Record<InventoryAdjustmentType, string> = {
   other: '其他',
 }
 
-type WarehouseSummaryCardKey = 'pendingApproval' | 'shortage'
+type WarehouseNavigationCardKey = WarehouseTabKey | 'shortage'
 
-const summaryItems: Array<{ key: WarehouseSummaryCardKey; label: string; description: string }> = [
-  { key: 'pendingApproval', label: '待审批', description: '领料、原料入库、成品入库与成品出库' },
-  { key: 'shortage', label: '缺料', description: '技术准备需求超出可用库存时自动登记' },
+const navigationCards: Array<{ key: WarehouseNavigationCardKey; label: string; valueKey: keyof WarehouseSummary; icon: ReactNode }> = [
+  { key: 'tasks', label: '待处理', valueKey: 'pendingApproval', icon: <ClockCircleOutlined /> },
+  { key: 'shortage', label: '缺料', valueKey: 'shortage', icon: <WarningOutlined /> },
+  { key: 'materials', label: '原材料库存', valueKey: 'materialCount', icon: <DatabaseOutlined /> },
+  { key: 'products', label: '成品库存', valueKey: 'productCount', icon: <InboxOutlined /> },
+  { key: 'transactions', label: '出入库记录', valueKey: 'transactionCount', icon: <SwapOutlined /> },
 ]
 
 const currentDateTime = (): string => {
@@ -115,7 +120,7 @@ export const WarehousePage = () => {
   const [inventoryActionForm] = Form.useForm<InventoryActionValues>()
   const [rejectForm] = Form.useForm<RejectFormValues>()
   const [activeTab, setActiveTab] = useState<WarehouseTabKey>('tasks')
-  const [activeSummary, setActiveSummary] = useState<WarehouseSummaryCardKey | null>('pendingApproval')
+  const [activeCard, setActiveCard] = useState<WarehouseNavigationCardKey>('tasks')
   const [drawerTarget, setDrawerTarget] = useState<WarehouseDrawerTarget | null>(null)
   const [inventoryAction, setInventoryAction] = useState<InventoryActionModal | null>(null)
   const [rejectTask, setRejectTask] = useState<WarehouseTask | null>(null)
@@ -139,8 +144,8 @@ export const WarehousePage = () => {
   }, [inboundApplicationsQuery.error, inboundApplicationsQuery.isError, materialApplicationsQuery.error, materialApplicationsQuery.isError, materialsQuery.error, materialsQuery.isError, message, productsQuery.error, productsQuery.isError, summaryQuery.error, summaryQuery.isError, tasksQuery.error, tasksQuery.isError, transactionsQuery.error, transactionsQuery.isError])
 
   useEffect(() => {
-    if (activeTab === 'materials' && activeSummary === 'shortage') materialForm.setFieldsValue({ status: 'shortage' })
-  }, [activeSummary, activeTab, materialForm])
+    if (activeTab === 'materials' && activeCard === 'shortage') materialForm.setFieldsValue({ status: 'shortage' })
+  }, [activeCard, activeTab, materialForm])
 
   const invalidateWarehouse = async (): Promise<void> => {
     await queryClient.invalidateQueries({ queryKey: ['warehouse'] })
@@ -222,31 +227,49 @@ export const WarehousePage = () => {
     adjustmentMutation.mutate(payload)
   }
 
-  const selectSummary = (key: WarehouseSummaryCardKey): void => {
-    setActiveSummary(key)
-    if (key === 'pendingApproval') {
+  const selectNavigationCard = (key: WarehouseNavigationCardKey): void => {
+    setActiveCard(key)
+    if (key === 'tasks') {
       setActiveTab('tasks')
       taskForm.resetFields()
       setTaskFilters({ summaryFilter: 'all', page: 1, pageSize })
       return
     }
-    setActiveTab('materials')
-    materialForm.resetFields()
-    materialForm.setFieldsValue({ status: 'shortage' })
-    setMaterialFilters({ status: 'shortage', page: 1, pageSize })
+    if (key === 'shortage') {
+      setActiveTab('materials')
+      materialForm.resetFields()
+      materialForm.setFieldsValue({ status: 'shortage' })
+      setMaterialFilters({ status: 'shortage', page: 1, pageSize })
+      return
+    }
+    if (key === 'materials') {
+      setActiveTab('materials')
+      materialForm.resetFields()
+      setMaterialFilters({ page: 1, pageSize })
+      return
+    }
+    if (key === 'products') {
+      setActiveTab('products')
+      productForm.resetFields()
+      setProductFilters({ page: 1, pageSize })
+      return
+    }
+    setActiveTab('transactions')
+    transactionForm.resetFields()
+    setTransactionFilters({ page: 1, pageSize })
   }
 
   const viewTransactions = (objectId: string): void => {
     setActiveTab('transactions')
+    setActiveCard('transactions')
     transactionForm.resetFields()
     setTransactionFilters({ objectId, page: 1, pageSize })
     setDrawerTarget(null)
   }
 
   const taskColumns: ColumnsType<WarehouseTask> = [
-    { title: '业务编号', dataIndex: 'businessNo', key: 'businessNo', width: 150, fixed: 'left', align: 'center' },
+    { title: '合同编号', dataIndex: 'orderNo', key: 'orderNo', width: 165, fixed: 'left', align: 'center', render: (value: string | null, task) => <div className="warehouse-order-source">{value ? <ContractNumberLink contractNo={value} /> : <span>-</span>}{task.sourceLabel && <small>{task.sourceLabel}</small>}</div> },
     { title: '状态记录', dataIndex: 'operationType', key: 'operationType', width: 128, fixed: 'left', align: 'center', render: (type: WarehouseOperationType, task) => <WarehouseStatusCell type={type} updatedAt={task.updatedAt} onClick={() => setDrawerTarget({ kind: 'task', task })} /> },
-    { title: '订单号', dataIndex: 'orderNo', key: 'orderNo', width: 145, align: 'center', render: (value: string | null) => value || '-' },
     { title: '物料 / 产品', dataIndex: 'objectName', key: 'objectName', width: 210, align: 'center', ellipsis: true },
     { title: '申请数量', dataIndex: 'requestedQuantity', key: 'requestedQuantity', width: 100, align: 'center' },
     { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 120, align: 'center' },
@@ -282,7 +305,7 @@ export const WarehousePage = () => {
     { title: '材料 / 产品', key: 'object', width: 210, align: 'center', render: (_, transaction) => <div className="warehouse-object-cell"><strong>{transaction.objectName}</strong><span>{transaction.objectCode} · {transaction.specification}</span></div> },
     { title: '数量变化', dataIndex: 'quantityChange', key: 'quantityChange', width: 105, align: 'center', render: (value: number) => <strong className={value >= 0 ? 'warehouse-quantity-in' : 'warehouse-quantity-out'}>{value > 0 ? '+' : ''}{value}</strong> },
     { title: '变化后库存', dataIndex: 'balanceAfter', key: 'balanceAfter', width: 110, align: 'center' },
-    { title: '关联订单', dataIndex: 'orderNo', key: 'orderNo', width: 145, align: 'center', render: (value: string | null) => value || '-' },
+    { title: '关联合同', dataIndex: 'orderNo', key: 'orderNo', width: 165, align: 'center', render: (value: string | null, transaction) => <div className="warehouse-order-source">{value ? <ContractNumberLink contractNo={value} /> : <span>-</span>}{transaction.sourceLabel && <small>{transaction.sourceLabel}</small>}</div> },
     { title: '关联业务单', dataIndex: 'businessNo', key: 'businessNo', width: 150, align: 'center', render: (value: string | null) => value || '-' },
     { title: '操作人', dataIndex: 'operator', key: 'operator', width: 120, fixed: 'right', align: 'center' },
   ]
@@ -292,16 +315,16 @@ export const WarehousePage = () => {
   const tableDescription = activeTab === 'tasks' ? '点击状态记录查看申请详情，审批操作仅保留通过与驳回' : activeTab === 'materials' ? '状态分为缺料、预警、充足，点击查看库存批次与出入库流水' : activeTab === 'products' ? '状态分为缺料、预警、充足，点击查看生产批次与出入库流水' : '点击类型记录查看本次变动详情及对应对象的出入库流水'
 
   const renderFilters = () => {
-    if (activeTab === 'tasks') return <Form<TaskFilterValues> form={taskForm} className="warehouse-filter-form is-task" onFinish={(values) => { setActiveSummary('pendingApproval'); setTaskFilters({ keyword: values.keyword?.trim() || undefined, operationType: values.operationType, summaryFilter: 'all', page: 1, pageSize }) }}><Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索业务编号 / 订单号 / 物料产品" /></Form.Item><Form.Item name="operationType"><Select allowClear placeholder="审批类型" options={Object.entries(warehouseOperationLabels).map(([value, label]) => ({ value, label }))} /></Form.Item><div className="warehouse-filter-actions"><Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button><Button onClick={() => { taskForm.resetFields(); setActiveSummary('pendingApproval'); setTaskFilters({ summaryFilter: 'all', page: 1, pageSize }) }}>重置</Button></div></Form>
-    if (activeTab === 'materials') return <Form<MaterialFilterValues> form={materialForm} className="warehouse-filter-form" onFinish={(values) => { const isSummaryShortage = values.status === 'shortage' && !values.keyword && !values.category; setActiveSummary(isSummaryShortage ? 'shortage' : null); setMaterialFilters({ keyword: values.keyword?.trim() || undefined, status: values.status, category: values.category, page: 1, pageSize }) }}><Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索材料名称 / 编码 / 规格" /></Form.Item><Form.Item name="status"><Select allowClear placeholder="库存状态" options={Object.entries(warehouseInventoryStatusLabels).map(([value, label]) => ({ value, label }))} /></Form.Item><Form.Item name="category"><Select allowClear placeholder="材料类型" options={['板材', '标准件', '电气件', '线材', '型材'].map((value) => ({ value, label: value }))} /></Form.Item><div className="warehouse-filter-actions"><Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button><Button onClick={() => { materialForm.resetFields(); setActiveSummary(null); setMaterialFilters({ page: 1, pageSize }) }}>重置</Button></div></Form>
-    if (activeTab === 'products') return <Form<ProductFilterValues> form={productForm} className="warehouse-filter-form is-product" onFinish={(values) => setProductFilters({ keyword: values.keyword?.trim() || undefined, status: values.status, page: 1, pageSize })}><Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索产品名称 / 编码 / 规格" /></Form.Item><Form.Item name="status"><Select allowClear placeholder="库存状态" options={Object.entries(warehouseInventoryStatusLabels).map(([value, label]) => ({ value, label }))} /></Form.Item><div className="warehouse-filter-actions"><Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button><Button onClick={() => { productForm.resetFields(); setProductFilters({ page: 1, pageSize }) }}>重置</Button></div></Form>
-    return <Form<TransactionFilterValues> form={transactionForm} className="warehouse-filter-form is-transactions" onFinish={(values) => setTransactionFilters({ keyword: values.keyword?.trim() || undefined, orderNo: values.orderNo?.trim() || undefined, type: values.type, startDate: values.dateRange?.[0]?.format('YYYY-MM-DD'), endDate: values.dateRange?.[1]?.format('YYYY-MM-DD'), page: 1, pageSize })}><Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索材料 / 产品" /></Form.Item><Form.Item name="orderNo"><Input allowClear placeholder="订单号" /></Form.Item><Form.Item name="type"><Select allowClear placeholder="出入库类型" options={Object.entries(warehouseOperationLabels).map(([value, label]) => ({ value, label }))} /></Form.Item><Form.Item name="dateRange"><DatePicker.RangePicker placeholder={['开始日期', '结束日期']} /></Form.Item><div className="warehouse-filter-actions"><Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button><Button onClick={() => { transactionForm.resetFields(); setTransactionFilters({ page: 1, pageSize }) }}>重置</Button></div></Form>
+    if (activeTab === 'tasks') return <Form<TaskFilterValues> form={taskForm} className="warehouse-filter-form is-task" onFinish={(values) => { setActiveCard('tasks'); setTaskFilters({ keyword: values.keyword?.trim() || undefined, operationType: values.operationType, summaryFilter: 'all', page: 1, pageSize }) }}><Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索合同编号 / 物料产品" /></Form.Item><Form.Item name="operationType"><Select allowClear placeholder="审批类型" options={Object.entries(warehouseOperationLabels).map(([value, label]) => ({ value, label }))} /></Form.Item><div className="warehouse-filter-actions"><Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button><Button onClick={() => { taskForm.resetFields(); setActiveCard('tasks'); setTaskFilters({ summaryFilter: 'all', page: 1, pageSize }) }}>重置</Button></div></Form>
+    if (activeTab === 'materials') return <Form<MaterialFilterValues> form={materialForm} className="warehouse-filter-form" onFinish={(values) => { const isShortage = values.status === 'shortage' && !values.keyword && !values.category; setActiveCard(isShortage ? 'shortage' : 'materials'); setMaterialFilters({ keyword: values.keyword?.trim() || undefined, status: values.status, category: values.category, page: 1, pageSize }) }}><Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索材料名称 / 编码 / 规格" /></Form.Item><Form.Item name="status"><Select allowClear placeholder="库存状态" options={Object.entries(warehouseInventoryStatusLabels).map(([value, label]) => ({ value, label }))} /></Form.Item><Form.Item name="category"><Select allowClear placeholder="材料类型" options={['板材', '标准件', '电气件', '线材', '型材'].map((value) => ({ value, label: value }))} /></Form.Item><div className="warehouse-filter-actions"><Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button><Button onClick={() => { materialForm.resetFields(); setActiveCard('materials'); setMaterialFilters({ page: 1, pageSize }) }}>重置</Button></div></Form>
+    if (activeTab === 'products') return <Form<ProductFilterValues> form={productForm} className="warehouse-filter-form is-product" onFinish={(values) => { setActiveCard('products'); setProductFilters({ keyword: values.keyword?.trim() || undefined, status: values.status, page: 1, pageSize }) }}><Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索产品名称 / 编码 / 规格" /></Form.Item><Form.Item name="status"><Select allowClear placeholder="库存状态" options={Object.entries(warehouseInventoryStatusLabels).map(([value, label]) => ({ value, label }))} /></Form.Item><div className="warehouse-filter-actions"><Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button><Button onClick={() => { productForm.resetFields(); setActiveCard('products'); setProductFilters({ page: 1, pageSize }) }}>重置</Button></div></Form>
+    return <Form<TransactionFilterValues> form={transactionForm} className="warehouse-filter-form is-transactions" onFinish={(values) => { setActiveCard('transactions'); setTransactionFilters({ keyword: values.keyword?.trim() || undefined, orderNo: values.orderNo?.trim() || undefined, type: values.type, startDate: values.dateRange?.[0]?.format('YYYY-MM-DD'), endDate: values.dateRange?.[1]?.format('YYYY-MM-DD'), page: 1, pageSize }) }}><Form.Item name="keyword"><Input allowClear prefix={<SearchOutlined />} placeholder="搜索材料 / 产品" /></Form.Item><Form.Item name="orderNo"><Input allowClear placeholder="合同编号" /></Form.Item><Form.Item name="type"><Select allowClear placeholder="出入库类型" options={Object.entries(warehouseOperationLabels).map(([value, label]) => ({ value, label }))} /></Form.Item><Form.Item name="dateRange"><DatePicker.RangePicker placeholder={['开始日期', '结束日期']} /></Form.Item><div className="warehouse-filter-actions"><Button type="primary" htmlType="submit" icon={<SearchOutlined />}>查询</Button><Button onClick={() => { transactionForm.resetFields(); setActiveCard('transactions'); setTransactionFilters({ page: 1, pageSize }) }}>重置</Button></div></Form>
   }
 
   const tablePagination = (current: number, total: number, onChange: (page: number) => void) => ({ current, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, showTotal: (count: number) => `共 ${count} 条记录`, onChange })
 
   const renderTable = () => {
-    if (activeTab === 'tasks') return <Table rowKey="id" tableLayout="fixed" columns={taskColumns} dataSource={tasksQuery.data?.items ?? []} loading={tasksQuery.isLoading} scroll={{ x: 1110 }} className="warehouse-data-table" locale={{ emptyText: '暂无待审批业务' }} pagination={tablePagination(taskFilters.page, tasksQuery.data?.total ?? 0, (page) => setTaskFilters((current) => ({ ...current, page })))} />
+    if (activeTab === 'tasks') return <Table rowKey="id" tableLayout="fixed" columns={taskColumns} dataSource={tasksQuery.data?.items ?? []} loading={tasksQuery.isLoading} scroll={{ x: 960 }} className="warehouse-data-table" locale={{ emptyText: '暂无待审批业务' }} pagination={tablePagination(taskFilters.page, tasksQuery.data?.total ?? 0, (page) => setTaskFilters((current) => ({ ...current, page })))} />
     if (activeTab === 'materials') return <Table rowKey="id" tableLayout="fixed" columns={materialColumns} dataSource={materialsQuery.data?.items ?? []} loading={materialsQuery.isLoading} scroll={{ x: 1000 }} className="warehouse-data-table" locale={{ emptyText: '暂无符合条件的原材料库存' }} pagination={tablePagination(materialFilters.page, materialsQuery.data?.total ?? 0, (page) => setMaterialFilters((current) => ({ ...current, page })))} />
     if (activeTab === 'products') return <Table rowKey="id" tableLayout="fixed" columns={productColumns} dataSource={productsQuery.data?.items ?? []} loading={productsQuery.isLoading} scroll={{ x: 970 }} className="warehouse-data-table" locale={{ emptyText: '暂无符合条件的成品库存' }} pagination={tablePagination(productFilters.page, productsQuery.data?.total ?? 0, (page) => setProductFilters((current) => ({ ...current, page })))} />
     return <Table rowKey="id" tableLayout="fixed" columns={transactionColumns} dataSource={transactionsQuery.data?.items ?? []} loading={transactionsQuery.isLoading} scroll={{ x: 1350 }} className="warehouse-data-table" locale={{ emptyText: '暂无符合条件的库存流水' }} pagination={tablePagination(transactionFilters.page, transactionsQuery.data?.total ?? 0, (page) => setTransactionFilters((current) => ({ ...current, page })))} />
@@ -314,16 +337,14 @@ export const WarehousePage = () => {
     <div className="warehouse-page">
       <div className="warehouse-page-heading"><div><Typography.Title level={3}>仓库管理</Typography.Title><Typography.Paragraph>统一管理原材料、成品库存及出入库业务</Typography.Paragraph></div></div>
 
-      <Card className="warehouse-approval-summary" variant="borderless">
-        <div className="warehouse-summary-row">
-          {summaryItems.map((item) => {
-            const value = summaryQuery.data?.[item.key]
-            return <button key={item.key} type="button" className={`warehouse-summary-item is-${item.key} ${activeSummary === item.key ? 'is-active' : ''}`} onClick={() => selectSummary(item.key)}><span className="warehouse-summary-icon">{item.key === 'pendingApproval' ? <CheckCircleOutlined /> : <WarningOutlined />}</span><Statistic title={item.label} value={value ?? 0} loading={summaryQuery.isLoading} /><small>{item.description}</small></button>
-          })}
-        </div>
-      </Card>
-
-      <Card className="warehouse-tab-card" variant="borderless"><Tabs activeKey={activeTab} onChange={(key) => { setActiveTab(key as WarehouseTabKey); setActiveSummary(key === 'tasks' ? 'pendingApproval' : null) }} items={[{ key: 'tasks', label: '待处理' }, { key: 'materials', label: '原材料库存' }, { key: 'products', label: '成品库存' }, { key: 'transactions', label: '出入库记录' }]} /></Card>
+      <div className="warehouse-stat-grid">
+        {navigationCards.map((card) => (
+          <Card key={card.key} variant="borderless" className={`warehouse-stat-card stat-${card.key} ${activeCard === card.key ? 'is-active' : ''}`} onClick={() => selectNavigationCard(card.key)}>
+            <span className="warehouse-stat-icon">{card.icon}</span>
+            <Statistic title={card.label} value={summaryQuery.data?.[card.valueKey] ?? 0} loading={summaryQuery.isLoading} />
+          </Card>
+        ))}
+      </div>
       <Card className="warehouse-filter-card" variant="borderless">{renderFilters()}</Card>
       <Card className="warehouse-table-card" variant="borderless">
         <div className="warehouse-table-heading"><div><Typography.Title level={4}>{tableTitle}</Typography.Title><Typography.Text type="secondary">{tableDescription}</Typography.Text></div><div className="warehouse-table-count"><FileSearchOutlined /> 共 {activeData?.total ?? 0} 条记录</div></div>

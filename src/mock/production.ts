@@ -18,6 +18,7 @@ import type {
   ProductionOrdersResponse,
   ProductionRecordPayload,
   ProductionRecordsResponse,
+  ProductionRejectPayload,
   ReworkPayload,
   ReworkRecord,
 } from '../types/production'
@@ -25,11 +26,21 @@ import type {
   TechnicalDrawing,
   TechnicalMaterial,
   TechnicalPreparationDetail,
-  TechnicalRequirements,
   TechnicalVersion,
 } from '../types/technicalPreparation'
-import { getMockTechnicalMaterials } from './technicalPreparation'
+import {
+  getMockTechnicalMaterials,
+  returnTechnicalPreparationForConfirmation,
+} from './technicalPreparation'
 import { appendWarehouseInboundApplication } from './warehouse'
+import {
+  emitAfterSalesMaterialApplication,
+  emitAfterSalesWorkflowStage,
+  getAfterSalesSourceLabel,
+  onAfterSalesMaterialDispatched,
+  onAfterSalesTechnicalConfirmed,
+} from './afterSalesWorkflow'
+import { onWarehouseProductionRejected } from './productionWorkflow'
 
 interface ProductionOrderState extends ProductionOrderDetail {}
 
@@ -45,7 +56,15 @@ const allPermissions = {
 
 const productionOrders: ProductionOrderState[] = [
   {
-    id: 'O001', orderNo: 'DD202608001', customerName: '广州市星河设备有限公司', productName: '智能装配工作台',
+    id: 'ASPROD-AS202608004', orderNo: 'HT202607026', customerName: '珠海市新锐机电有限公司', productName: '电气控制模块',
+    contractQuantity: 3, executionQuantity: 3, technicalVersion: 'V2', technicalStatus: 'confirmed',
+    material: { status: 'pending', updatedAt: null }, production: { status: 'pending', updatedAt: null }, inbound: { status: 'pending', updatedAt: null },
+    exception: { status: 'none', updatedAt: null }, owner: '张伟', updatedAt: '2026-08-11 10:20', category: 'pendingMaterial',
+    producedQuantity: 0, producingQuantity: 0, inboundAppliedQuantity: 0, permissions: allPermissions,
+    sourceType: 'after_sales', sourceId: 'AS202608004', sourceLabel: '售后返修',
+  },
+  {
+    id: 'O001', orderNo: 'HT202608001', customerName: '广州市星河设备有限公司', productName: '智能装配工作台',
     contractQuantity: 100, executionQuantity: 110, technicalVersion: 'V2', technicalStatus: 'confirmed',
     material: { status: 'shortage', updatedAt: '2026-08-09 13:30' },
     production: { status: 'producing', updatedAt: '2026-08-09 16:20' },
@@ -54,7 +73,7 @@ const productionOrders: ProductionOrderState[] = [
     producedQuantity: 80, producingQuantity: 20, inboundAppliedQuantity: 0, permissions: allPermissions,
   },
   {
-    id: 'PO002', orderNo: 'DD202608025', customerName: '佛山市联创自动化有限公司', productName: '智能检测治具',
+    id: 'PO002', orderNo: 'HT202608025', customerName: '佛山市联创自动化有限公司', productName: '智能检测治具',
     contractQuantity: 60, executionQuantity: 60, technicalVersion: 'V1', technicalStatus: 'confirmed',
     material: { status: 'shortage', updatedAt: '2026-08-10 08:30' },
     production: { status: 'pending', updatedAt: null }, inbound: { status: 'pending', updatedAt: null },
@@ -62,7 +81,7 @@ const productionOrders: ProductionOrderState[] = [
     producedQuantity: 0, producingQuantity: 0, inboundAppliedQuantity: 0, permissions: allPermissions,
   },
   {
-    id: 'PO003', orderNo: 'DD202608028', customerName: '深圳市拓维科技有限公司', productName: '自动锁螺丝机',
+    id: 'PO003', orderNo: 'HT202608028', customerName: '深圳市拓维科技有限公司', productName: '自动锁螺丝机',
     contractQuantity: 40, executionQuantity: 40, technicalVersion: 'V1', technicalStatus: 'confirmed',
     material: { status: 'completed', updatedAt: '2026-08-09 17:40' },
     production: { status: 'pending', updatedAt: null }, inbound: { status: 'pending', updatedAt: null },
@@ -70,7 +89,7 @@ const productionOrders: ProductionOrderState[] = [
     producedQuantity: 0, producingQuantity: 0, inboundAppliedQuantity: 0, permissions: allPermissions,
   },
   {
-    id: 'PO004', orderNo: 'DD202608030', customerName: '东莞市智造装备有限公司', productName: '高速分拣模块',
+    id: 'PO004', orderNo: 'HT202608030', customerName: '东莞市智造装备有限公司', productName: '高速分拣模块',
     contractQuantity: 90, executionQuantity: 90, technicalVersion: 'V1', technicalStatus: 'confirmed',
     material: { status: 'completed', updatedAt: '2026-08-07 15:20' },
     production: { status: 'completed', updatedAt: '2026-08-09 11:40' },
@@ -79,16 +98,16 @@ const productionOrders: ProductionOrderState[] = [
     producedQuantity: 90, producingQuantity: 0, inboundAppliedQuantity: 50, permissions: allPermissions,
   },
   {
-    id: 'O005', orderNo: 'DD202607026', customerName: '珠海市新锐机电有限公司', productName: '电气控制模块',
+    id: 'O005', orderNo: 'HT202607026', customerName: '珠海市新锐机电有限公司', productName: '电气控制模块',
     contractQuantity: 60, executionQuantity: 60, technicalVersion: 'V1', technicalStatus: 'reconfirm',
     material: { status: 'completed', updatedAt: '2026-07-23 09:30' },
     production: { status: 'paused', updatedAt: '2026-08-09 12:30' },
     inbound: { status: 'applied', updatedAt: '2026-07-30 10:20' },
-    exception: { status: 'rework', updatedAt: '2026-08-09 12:30' }, owner: '赵峰', updatedAt: '2026-08-09 12:30', category: 'exception',
+    exception: { status: 'rework', updatedAt: '2026-08-09 12:30' }, owner: '赵峰', updatedAt: '2026-08-09 12:30', category: 'producing',
     producedQuantity: 60, producingQuantity: 0, inboundAppliedQuantity: 60, permissions: allPermissions,
   },
   {
-    id: 'O006', orderNo: 'DD202607018', customerName: '中山市汇达装备有限公司', productName: '视觉检测工作站',
+    id: 'O006', orderNo: 'HT202607018', customerName: '中山市汇达装备有限公司', productName: '视觉检测工作站',
     contractQuantity: 30, executionQuantity: 30, technicalVersion: 'V1', technicalStatus: 'confirmed',
     material: { status: 'completed', updatedAt: '2026-07-16 09:15' },
     production: { status: 'completed', updatedAt: '2026-07-25 17:00' },
@@ -97,7 +116,7 @@ const productionOrders: ProductionOrderState[] = [
     producedQuantity: 30, producingQuantity: 0, inboundAppliedQuantity: 30, permissions: allPermissions,
   },
   {
-    id: 'PO007', orderNo: 'DD202608032', customerName: '惠州市精工制造有限公司', productName: '伺服测试平台',
+    id: 'PO007', orderNo: 'HT202608032', customerName: '惠州市精工制造有限公司', productName: '伺服测试平台',
     contractQuantity: 70, executionQuantity: 70, technicalVersion: 'V1', technicalStatus: 'confirmed',
     material: { status: 'partial', updatedAt: '2026-08-10 09:10' },
     production: { status: 'producing', updatedAt: '2026-08-10 09:50' },
@@ -205,9 +224,7 @@ const calculateInboundApplied = (orderId: string): number =>
     .reduce((total, item) => total + item.quantity, 0)
 
 const refreshCategory = (order: ProductionOrderState): void => {
-  if (order.exception.status !== 'none' || order.technicalStatus === 'reconfirm') {
-    order.category = 'exception'
-  } else if (order.material.status !== 'completed' && order.production.status === 'pending') {
+  if (order.material.status !== 'completed' && order.production.status === 'pending') {
     order.category = 'pendingMaterial'
   } else if (order.production.status === 'pending') {
     order.category = 'pendingProduction'
@@ -218,6 +235,16 @@ const refreshCategory = (order: ProductionOrderState): void => {
   } else {
     order.category = 'completed'
   }
+}
+
+const matchesCategory = (order: ProductionOrderState, category: ProductionFilterKey | null): boolean => {
+  if (!category || category === 'all') return true
+  if (category === 'pendingMaterial') return order.material.status !== 'completed'
+  if (category === 'producing') return ['producing', 'partial', 'paused'].includes(order.production.status)
+  if (category === 'pendingInbound') {
+    return order.producedQuantity > order.inboundAppliedQuantity || order.inbound.status === 'rejected'
+  }
+  return order.production.status === 'completed'
 }
 
 const refreshMaterial = (orderId: string): void => {
@@ -288,27 +315,271 @@ export const getProductionBatchRecords = (orderId: string): ProductionRecordsRes
   return { orderId, orderNo: order.orderNo, executionQuantity: order.executionQuantity, producedQuantity: quantities.produced, producingQuantity: quantities.producing, remainingQuantity: Math.max(0, order.executionQuantity - quantities.produced - quantities.producing), records: productionBatches[orderId] ?? [] }
 }
 
-const createRequirements = (): TechnicalRequirements => ({ processingRequirement: '按已确认工艺执行', dimensionRequirement: '尺寸按确认图纸执行', qualityRequirement: '按企业检验标准验收', specialProcess: '', technicalRemark: '生产管理只读', updatedAt: '2026-08-09 10:00' })
-
 const productionTechnicalDetails: Record<string, TechnicalPreparationDetail> = {}
 const productionTechnicalMaterials: Record<string, TechnicalMaterial[]> = {}
 const productionTechnicalDrawings: Record<string, TechnicalDrawing[]> = {}
 const productionTechnicalVersions: Record<string, TechnicalVersion[]> = {}
 
 for (const order of productionOrders.filter((item) => item.id.startsWith('PO'))) {
-  const requirements = createRequirements()
   productionTechnicalDetails[order.id] = {
     id: order.id, orderNo: order.orderNo, customerName: order.customerName, productName: order.productName,
     contractQuantity: order.contractQuantity, executionQuantity: order.executionQuantity,
-    status: order.technicalStatus === 'confirmed' ? 'confirmed' : 'reconfirm', technicalVersion: order.technicalVersion,
+    status: order.technicalStatus === 'confirmed' ? 'confirmed' : 'pending', technicalVersion: order.technicalVersion,
     owner: '技术部 · 刘工', materialVersion: 'M1', drawingVersion: 'D1',
     materialStatus: 'confirmed', materialUpdatedAt: '2026-08-08 15:30', drawingStatus: 'confirmed', drawingUpdatedAt: '2026-08-08 16:10',
-    requirementStatus: 'confirmed', requirementUpdatedAt: '2026-08-08 16:20', requirements,
     activities: [{ id: `TA-${order.id}`, time: '2026-08-08 16:30', operator: '刘工', content: `技术确认完成，生成 ${order.technicalVersion}` }],
   }
   productionTechnicalMaterials[order.id] = [{ id: `TM-${order.id}`, orderId: order.id, name: '主体结构材料', specification: '按BOM清单', unit: '套', requiredQuantity: order.executionQuantity, remark: '已确认', owner: '刘工', status: 'confirmed', updatedAt: '2026-08-08 15:30' }]
   productionTechnicalDrawings[order.id] = [{ id: `TD-${order.id}`, orderId: order.id, name: `${order.productName}-总装图.pdf`, version: 'D1.0', uploadedAt: '2026-08-08 16:10', uploader: '刘工', owner: '刘工', status: 'confirmed' }]
-  productionTechnicalVersions[order.id] = [{ id: `TV-${order.id}`, orderId: order.id, version: order.technicalVersion, confirmedBy: '刘工', confirmedAt: '2026-08-08 16:30', materialVersion: 'M1', drawingVersion: 'D1', requirementsSnapshot: requirements }]
+  productionTechnicalVersions[order.id] = [{ id: `TV-${order.id}`, orderId: order.id, version: order.technicalVersion, confirmedBy: '刘工', confirmedAt: '2026-08-08 16:30', materialVersion: 'M1', drawingVersion: 'D1' }]
+}
+
+const seededAfterSalesProduction = productionOrders.find((item) => item.id === 'ASPROD-AS202608004')
+if (seededAfterSalesProduction) {
+  productionTechnicalDetails[seededAfterSalesProduction.id] = {
+    id: seededAfterSalesProduction.id,
+    orderNo: seededAfterSalesProduction.orderNo,
+    customerName: seededAfterSalesProduction.customerName,
+    productName: seededAfterSalesProduction.productName,
+    contractQuantity: 3,
+    executionQuantity: 3,
+    status: 'confirmed',
+    technicalVersion: 'V2',
+    owner: '张伟',
+    materialVersion: 'M2',
+    drawingVersion: 'D2',
+    materialStatus: 'confirmed', materialUpdatedAt: '2026-08-11 10:20',
+    drawingStatus: 'confirmed', drawingUpdatedAt: '2026-08-11 10:20',
+    activities: [{ id: 'TA-AS202608004', time: '2026-08-11 10:20', operator: '张伟', content: '售后返修技术准备确认完成，生成 V2' }],
+    sourceType: 'after_sales', sourceId: 'AS202608004', sourceLabel: '售后返修', afterSalesType: 'repair', originalOrderId: 'O005',
+  }
+  productionTechnicalMaterials[seededAfterSalesProduction.id] = [{
+    id: 'TM-ASPROD-AS202608004-1', orderId: seededAfterSalesProduction.id, name: '铜芯控制线', specification: 'RVV 4×1.5mm²', unit: '米', requiredQuantity: 3,
+    remark: '成品返修领料', owner: '张伟', status: 'confirmed', updatedAt: '2026-08-11 10:20',
+  }]
+  productionTechnicalDrawings[seededAfterSalesProduction.id] = [{
+    id: 'TD-ASPROD-AS202608004-1', orderId: seededAfterSalesProduction.id, name: '电气控制模块-总装图.pdf', version: 'D2.0', uploadedAt: '2026-08-11 10:20', uploader: '张伟', owner: '张伟', status: 'confirmed',
+  }]
+  productionTechnicalVersions[seededAfterSalesProduction.id] = [{
+    id: 'TV-ASPROD-AS202608004-1', orderId: seededAfterSalesProduction.id, version: 'V2', confirmedBy: '张伟', confirmedAt: '2026-08-11 10:20', materialVersion: 'M2', drawingVersion: 'D2',
+  }]
+}
+
+export const appendAfterSalesProductionTask = (payload: {
+  taskId: string
+  taskNo: string
+  orderNo: string
+  customerName: string
+  productName: string
+  quantity: number
+  technicalVersion: string
+  owner: string
+  createdAt: string
+  sourceId: string
+  kind: 'rework' | 'replenishment'
+  reason: string
+}): void => {
+  if (productionOrders.some((item) => item.id === payload.taskId)) return
+
+  const isRework = payload.kind === 'rework'
+  const order: ProductionOrderState = {
+    id: payload.taskId,
+    orderNo: payload.orderNo,
+    customerName: payload.customerName,
+    productName: payload.productName,
+    contractQuantity: payload.quantity,
+    executionQuantity: payload.quantity,
+    technicalVersion: payload.technicalVersion,
+    technicalStatus: 'confirmed',
+    material: { status: 'pending', updatedAt: null },
+    production: { status: 'pending', updatedAt: null },
+    inbound: { status: 'pending', updatedAt: null },
+    exception: { status: 'none', updatedAt: null },
+    owner: payload.owner,
+    updatedAt: payload.createdAt,
+    category: 'pendingMaterial',
+    producedQuantity: 0,
+    producingQuantity: 0,
+    inboundAppliedQuantity: 0,
+    permissions: allPermissions,
+    sourceType: 'after_sales',
+    sourceId: payload.sourceId,
+    sourceLabel: getAfterSalesSourceLabel(isRework ? 'repair' : 'replenishment', payload.sourceId),
+  }
+  productionOrders.unshift(order)
+  materialApplications[payload.taskId] = []
+  productionBatches[payload.taskId] = []
+  productionExceptions[payload.taskId] = []
+  reworkRecords[payload.taskId] = []
+  inboundApplications[payload.taskId] = []
+
+  productionTechnicalDetails[payload.taskId] = {
+    id: payload.taskId,
+    orderNo: payload.orderNo,
+    customerName: payload.customerName,
+    productName: payload.productName,
+    contractQuantity: payload.quantity,
+    executionQuantity: payload.quantity,
+    status: 'confirmed',
+    technicalVersion: payload.technicalVersion,
+    owner: '技术部 · 刘工',
+    materialVersion: 'M1',
+    drawingVersion: 'D1',
+    materialStatus: 'confirmed',
+    materialUpdatedAt: payload.createdAt,
+    drawingStatus: 'confirmed',
+    drawingUpdatedAt: payload.createdAt,
+    activities: [{ id: `TA-${payload.taskId}`, time: payload.createdAt, operator: '售后服务', content: `读取原订单技术版本 ${payload.technicalVersion}` }],
+  }
+  productionTechnicalMaterials[payload.taskId] = [{ id: `TM-${payload.taskId}`, orderId: payload.taskId, name: '售后任务材料', specification: '按原技术版本执行', unit: '套', requiredQuantity: payload.quantity, remark: payload.reason, owner: payload.owner, status: 'confirmed', updatedAt: payload.createdAt }]
+  productionTechnicalDrawings[payload.taskId] = []
+  productionTechnicalVersions[payload.taskId] = [{ id: `TV-${payload.taskId}`, orderId: payload.taskId, version: payload.technicalVersion, confirmedBy: '售后服务', confirmedAt: payload.createdAt, materialVersion: 'M1', drawingVersion: 'D1' }]
+}
+
+onAfterSalesTechnicalConfirmed((event) => {
+  if (productionOrders.some((item) => item.id === event.productionTaskId)) return
+  const sourceLabel = getAfterSalesSourceLabel(event.afterSalesType, event.afterSalesNo)
+  productionOrders.unshift({
+    id: event.productionTaskId,
+    orderNo: event.orderNo,
+    customerName: event.customerName,
+    productName: event.productName,
+    contractQuantity: event.quantity,
+    executionQuantity: event.quantity,
+    technicalVersion: event.technicalVersion,
+    technicalStatus: 'confirmed',
+    material: { status: 'pending', updatedAt: null },
+    production: { status: 'pending', updatedAt: null },
+    inbound: { status: 'pending', updatedAt: null },
+    exception: { status: 'none', updatedAt: null },
+    owner: event.owner,
+    updatedAt: event.confirmedAt,
+    category: 'pendingMaterial',
+    producedQuantity: 0,
+    producingQuantity: 0,
+    inboundAppliedQuantity: 0,
+    permissions: allPermissions,
+    sourceType: 'after_sales',
+    sourceId: event.afterSalesNo,
+    sourceLabel,
+  })
+  materialApplications[event.productionTaskId] = []
+  productionBatches[event.productionTaskId] = []
+  productionExceptions[event.productionTaskId] = []
+  reworkRecords[event.productionTaskId] = []
+  inboundApplications[event.productionTaskId] = []
+  productionTechnicalDetails[event.productionTaskId] = {
+    ...event.detail,
+    id: event.productionTaskId,
+    status: 'confirmed',
+    technicalVersion: event.technicalVersion,
+  }
+  productionTechnicalMaterials[event.productionTaskId] = event.materials.map((material, index) => ({
+    ...material,
+    id: `TM-${event.productionTaskId}-${index + 1}`,
+    orderId: event.productionTaskId,
+    status: 'confirmed',
+  }))
+  productionTechnicalDrawings[event.productionTaskId] = event.drawings.map((drawing, index) => ({
+    ...drawing,
+    id: `TD-${event.productionTaskId}-${index + 1}`,
+    orderId: event.productionTaskId,
+    status: 'confirmed',
+  }))
+  productionTechnicalVersions[event.productionTaskId] = event.versions.map((version, index) => ({
+    ...version,
+    id: `TV-${event.productionTaskId}-${index + 1}`,
+    orderId: event.productionTaskId,
+  }))
+  emitAfterSalesWorkflowStage({
+    afterSalesNo: event.afterSalesNo,
+    stage: 'waiting_material',
+    operator: event.owner,
+    operatedAt: event.confirmedAt,
+    detail: `技术确认完成，生成 ${event.technicalVersion}，生产管理所有环节从待处理状态开始`,
+  })
+})
+
+onAfterSalesMaterialDispatched((event) => {
+  const order = productionOrders.find((item) => item.sourceId === event.afterSalesNo)
+  if (!order) return
+  const record = (materialApplications[order.id] ?? []).find((item) => item.applicationNo === event.applicationNo)
+  if (!record) return
+  record.status = 'received'
+  record.receivedQuantity = record.requestedQuantity
+  record.dispatchTime = event.operatedAt
+  record.receivedAt = event.operatedAt
+  record.operator = event.operator
+  refreshMaterial(order.id)
+  emitAfterSalesWorkflowStage({
+    afterSalesNo: event.afterSalesNo,
+    stage: 'waiting_production',
+    operator: event.operator,
+    operatedAt: event.operatedAt,
+    detail: `仓库已完成领料审批和出库：${event.applicationNo}`,
+  })
+})
+
+onWarehouseProductionRejected((event) => {
+  const order = productionOrders.find((item) => item.orderNo === event.orderNo)
+  if (!order) return
+
+  if (event.stage === 'material') {
+    const record = (materialApplications[order.id] ?? [])
+      .find((item) => item.applicationNo === event.applicationNo)
+    if (record) record.status = 'rejected'
+    order.technicalStatus = 'reconfirm'
+    order.material = { status: 'pending', updatedAt: event.rejectedAt }
+    if (order.production.status !== 'pending') {
+      order.production = { status: 'paused', updatedAt: event.rejectedAt }
+    }
+    const technicalDetail = productionTechnicalDetails[order.id]
+    if (technicalDetail) {
+      technicalDetail.status = 'pending'
+      technicalDetail.materialStatus = 'pending'
+      technicalDetail.materialUpdatedAt = event.rejectedAt
+      technicalDetail.activities.unshift({
+        id: `TA-REJECT-${Date.now()}`,
+        time: event.rejectedAt,
+        operator: '仓库 · 系统管理员',
+        content: `领料申请被驳回，返回技术确认：${event.reason}`,
+      })
+    }
+    returnTechnicalPreparationForConfirmation(order.orderNo, event.reason)
+  } else {
+    const record = (inboundApplications[order.id] ?? [])
+      .find((item) => item.applicationNo === event.applicationNo)
+    if (record) record.status = 'rejected'
+    order.inbound = { status: 'rejected', updatedAt: event.rejectedAt }
+  }
+
+  order.updatedAt = event.rejectedAt
+  refreshCategory(order)
+})
+
+export const completeAfterSalesProductionTask = (taskId: string, completedAt: string): void => {
+  const order = findOrder(taskId)
+  if (!order || order.sourceType !== 'after_sales') return
+  const records = productionBatches[taskId] ?? []
+  records.forEach((record) => {
+    record.completedQuantity = record.quantity
+    record.status = 'completed'
+    record.completedAt = completedAt
+    record.startedAt ??= completedAt
+  })
+  ;(reworkRecords[taskId] ?? []).forEach((record) => {
+    record.status = 'completed'
+    record.completedAt = completedAt
+  })
+  order.producedQuantity = order.executionQuantity
+  order.producingQuantity = 0
+  order.production = { status: 'completed', updatedAt: completedAt }
+  order.exception = { status: 'none', updatedAt: completedAt }
+  const isRepair = order.sourceLabel?.includes('售后返修')
+  order.inbound = { status: isRepair ? 'applied' : 'pending', updatedAt: isRepair ? completedAt : null }
+  order.inboundAppliedQuantity = isRepair ? order.executionQuantity : 0
+  order.category = isRepair ? 'completed' : 'pendingInbound'
+  order.updatedAt = completedAt
 }
 
 function getOrderTechnicalMaterials(orderId: string): TechnicalMaterial[] {
@@ -370,6 +641,34 @@ const productionTechnicalHandlers = Object.keys(productionTechnicalDetails).flat
 ])
 
 export const productionHandlers = [
+  http.get('/api/orders/:id/technical-preparation', async ({ params, request }) => {
+    const detail = productionTechnicalDetails[String(params.id)]
+    if (!detail) return undefined
+    await delay(260)
+    if (!isAuthorized(request)) return unauthorized()
+    return HttpResponse.json(detail)
+  }),
+  http.get('/api/orders/:id/materials', async ({ params, request }) => {
+    const records = productionTechnicalMaterials[String(params.id)]
+    if (!records) return undefined
+    await delay(240)
+    if (!isAuthorized(request)) return unauthorized()
+    return HttpResponse.json(records)
+  }),
+  http.get('/api/orders/:id/drawings', async ({ params, request }) => {
+    const records = productionTechnicalDrawings[String(params.id)]
+    if (!records) return undefined
+    await delay(240)
+    if (!isAuthorized(request)) return unauthorized()
+    return HttpResponse.json(records)
+  }),
+  http.get('/api/orders/:id/technical-versions', async ({ params, request }) => {
+    const records = productionTechnicalVersions[String(params.id)]
+    if (!records) return undefined
+    await delay(240)
+    if (!isAuthorized(request)) return unauthorized()
+    return HttpResponse.json(records)
+  }),
   ...productionTechnicalHandlers,
   http.get('/api/production/orders', async ({ request }) => {
     await delay(520)
@@ -386,22 +685,25 @@ export const productionHandlers = [
     const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
     const pageSize = Math.max(1, Number(url.searchParams.get('pageSize') ?? 6))
     const filtered = productionOrders.filter((order) => {
-      const matchesKeyword = !keyword || [order.orderNo, order.customerName, order.productName].some((value) => value.toLowerCase().includes(keyword))
-      const matchesCategory = !category || category === 'all' || order.category === category
+      const matchesKeyword = !keyword || [order.orderNo, order.customerName, order.productName, order.sourceId ?? '', order.sourceLabel ?? ''].some((value) => value.toLowerCase().includes(keyword))
+      const matchesSelectedCategory = matchesCategory(order, category)
       const matchesMaterial = !materialStatus || order.material.status === materialStatus
       const matchesProduction = !productionStatus || order.production.status === productionStatus
       const matchesException = hasException === null || (hasException === 'true' ? order.exception.status !== 'none' : order.exception.status === 'none')
       const matchesOwner = !owner || order.owner === owner
       const date = order.updatedAt.slice(0, 10)
-      return matchesKeyword && matchesCategory && matchesMaterial && matchesProduction && matchesException && matchesOwner
+      return matchesKeyword && matchesSelectedCategory && matchesMaterial && matchesProduction && matchesException && matchesOwner
         && (!startDate || date >= startDate) && (!endDate || date <= endDate)
     })
     const start = (page - 1) * pageSize
     const summary = productionOrders.reduce((result, order) => {
       result.all += 1
-      result[order.category] += 1
+      if (matchesCategory(order, 'pendingMaterial')) result.pendingMaterial += 1
+      if (matchesCategory(order, 'producing')) result.producing += 1
+      if (matchesCategory(order, 'pendingInbound')) result.pendingInbound += 1
+      if (matchesCategory(order, 'completed')) result.completed += 1
       return result
-    }, { all: 0, pendingMaterial: 0, pendingProduction: 0, producing: 0, pendingInbound: 0, exception: 0, completed: 0 })
+    }, { all: 0, pendingMaterial: 0, producing: 0, pendingInbound: 0, completed: 0 })
     const response: ProductionOrdersResponse = { summary, items: filtered.slice(start, start + pageSize), total: filtered.length, page, pageSize }
     return HttpResponse.json(response)
   }),
@@ -410,6 +712,38 @@ export const productionHandlers = [
     if (!isAuthorized(request)) return unauthorized()
     const order = findOrder(String(params.orderId))
     return order ? HttpResponse.json(order) : HttpResponse.json({ message: '生产订单不存在' }, { status: 404 })
+  }),
+  http.post('/api/production/orders/:orderId/reject', async ({ params, request }) => {
+    await delay(320)
+    if (!isAuthorized(request)) return unauthorized()
+    const order = findOrder(String(params.orderId))
+    if (!order) return HttpResponse.json({ message: '生产订单不存在' }, { status: 404 })
+    const payload = await request.json() as ProductionRejectPayload
+    const rejectedAt = now()
+
+    if (payload.stage === 'material') {
+      order.technicalStatus = 'reconfirm'
+      order.material = { status: 'pending', updatedAt: rejectedAt }
+      if (order.production.status !== 'pending') {
+        order.production = { status: 'paused', updatedAt: rejectedAt }
+      }
+      returnTechnicalPreparationForConfirmation(order.orderNo, payload.reason)
+    } else if (payload.stage === 'production') {
+      ;(productionBatches[order.id] ?? [])
+        .filter((batch) => batch.status === 'producing')
+        .forEach((batch) => { batch.status = 'paused' })
+      order.production = { status: 'pending', updatedAt: rejectedAt }
+    } else {
+      const latestApplication = [...(inboundApplications[order.id] ?? [])]
+        .reverse()
+        .find((application) => application.status !== 'confirmed')
+      if (latestApplication) latestApplication.status = 'rejected'
+      order.inbound = { status: 'rejected', updatedAt: rejectedAt }
+    }
+
+    order.updatedAt = rejectedAt
+    refreshCategory(order)
+    return HttpResponse.json(order)
   }),
   http.post('/api/orders/:id/material-applications', async ({ params, request }) => {
     await delay(320)
@@ -426,8 +760,29 @@ export const productionHandlers = [
     }
     const actionTime = now()
     sequence += 1
-    const record: MaterialApplication = { id: `MA${sequence}`, orderId, materialId: material.id, materialName: material.name, materialSpecification: material.specification, materialUnit: material.unit, applicationNo: `LL${Date.now()}`, sequence: (materialApplications[orderId]?.length ?? 0) + 1, requestedQuantity: payload.requestedQuantity, receivedQuantity: 0, status: 'pending', requestTime: actionTime, dispatchTime: null, receivedAt: null, applicant: payload.applicant?.trim() || '系统管理员', operator: null, remark: payload.remark }
+    const record: MaterialApplication = { id: `MA${sequence}`, orderId, materialId: material.id, materialName: material.name, materialSpecification: material.specification, materialUnit: material.unit, applicationNo: `LL${Date.now()}`, sequence: (materialApplications[orderId]?.length ?? 0) + 1, requestedQuantity: payload.requestedQuantity, receivedQuantity: 0, status: 'pending', requestTime: actionTime, dispatchTime: null, receivedAt: null, applicant: payload.applicant?.trim() || '系统管理员', operator: null, remark: payload.remark, sourceType: order.sourceType, sourceId: order.sourceId, sourceLabel: order.sourceLabel }
     materialApplications[orderId] = [...(materialApplications[orderId] ?? []), record]
+    if (order.sourceType === 'after_sales' && order.sourceId) {
+      emitAfterSalesMaterialApplication({
+        productionTaskId: order.id,
+        afterSalesNo: order.sourceId,
+        afterSalesType: order.sourceLabel?.includes('返修') ? 'repair' : 'replenishment',
+        orderNo: order.orderNo,
+        productName: order.productName,
+        technicalVersion: order.technicalVersion,
+        productionOwner: order.owner,
+        applicationId: record.id,
+        applicationNo: record.applicationNo,
+        materialId: record.materialId,
+        materialName: record.materialName,
+        materialSpecification: record.materialSpecification,
+        materialUnit: record.materialUnit,
+        requestedQuantity: record.requestedQuantity,
+        applicant: record.applicant,
+        appliedAt: record.requestTime,
+        remark: record.remark,
+      })
+    }
     refreshMaterial(orderId)
     return HttpResponse.json(record, { status: 201 })
   }),
@@ -468,6 +823,10 @@ export const productionHandlers = [
       record.receivedQuantity = record.requestedQuantity
       record.receivedAt = now()
       record.operator = record.operator ?? '生产 · 系统管理员'
+      const order = findOrder(orderId)
+      if (order?.sourceType === 'after_sales' && order.sourceId) {
+        emitAfterSalesWorkflowStage({ afterSalesNo: order.sourceId, stage: 'waiting_production', operator: record.operator, operatedAt: record.receivedAt, detail: `已领取 ${record.materialName} ${record.receivedQuantity} ${record.materialUnit}` })
+      }
     }
     else if (action === 'shortage') record.status = 'shortage'
     else return HttpResponse.json({ message: '不支持的领料操作' }, { status: 400 })
@@ -500,6 +859,18 @@ export const productionHandlers = [
     else if (action === 'record') { const payload = await request.json() as ProductionRecordPayload; record.completedQuantity = Math.min(record.quantity, payload.completedQuantity); record.status = record.completedQuantity >= record.quantity ? 'completed' : 'producing'; if (record.status === 'completed') record.completedAt = now() }
     else return HttpResponse.json({ message: '不支持的生产操作' }, { status: 400 })
     refreshProduction(orderId)
+    const order = findOrder(orderId)
+    if (order?.sourceType === 'after_sales' && order.sourceId) {
+      emitAfterSalesWorkflowStage({
+        afterSalesNo: order.sourceId,
+        stage: order.production.status === 'completed' ? 'waiting_inbound' : 'waiting_production',
+        operator: record.owner,
+        operatedAt: order.updatedAt,
+        detail: order.production.status === 'completed'
+          ? `${order.sourceLabel?.includes('返修') ? '成品维修' : '补货生产'}完成，等待申请入库`
+          : `${order.sourceLabel?.includes('返修') ? '成品维修' : '补货生产'}进行中`,
+      })
+    }
     return HttpResponse.json(record)
   }),
   http.get('/api/orders/:id/production-exceptions', async ({ params, request }) => {
@@ -578,7 +949,7 @@ export const productionHandlers = [
       return HttpResponse.json({ message: '申请数量超过该批次可申请入库数量' }, { status: 400 })
     }
     sequence += 1
-    const record: InboundApplication = { id: `IA${sequence}`, orderId, applicationNo: `RK${Date.now()}`, batchId: batch.id, batchNo: batch.batchNo, quantity: payload.quantity, status: 'pending', appliedAt: now(), applicant: payload.applicant?.trim() || '系统管理员', remark: payload.remark }
+    const record: InboundApplication = { id: `IA${sequence}`, orderId, applicationNo: `RK${Date.now()}`, batchId: batch.id, batchNo: batch.batchNo, quantity: payload.quantity, status: 'pending', appliedAt: now(), applicant: payload.applicant?.trim() || '系统管理员', remark: payload.remark, sourceType: order.sourceType, sourceId: order.sourceId, sourceLabel: order.sourceLabel }
     inboundApplications[orderId] = [...(inboundApplications[orderId] ?? []), record]
     appendWarehouseInboundApplication({
       applicationNo: record.applicationNo,
@@ -593,6 +964,12 @@ export const productionHandlers = [
       applicant: record.applicant,
       appliedAt: record.appliedAt,
       remark: record.remark,
+      sourceType: order.sourceType,
+      sourceId: order.sourceId,
+      sourceLabel: order.sourceLabel,
+      productionTaskId: order.id,
+      customerName: order.customerName,
+      owner: order.owner,
     })
     refreshInbound(orderId)
     return HttpResponse.json(record, { status: 201 })

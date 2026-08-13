@@ -20,6 +20,15 @@ export interface OrderStageSummary {
 
 export type OrderStages = Record<OrderStageKey, OrderStageSummary>
 
+export interface OrderProductLine {
+  id?: string
+  nameModel: string
+  specification: string
+  unitPrice: number
+  quantity: number
+  amount: number
+}
+
 export interface OrderListItem {
   id: string
   orderNo: string
@@ -34,6 +43,9 @@ export interface OrderListItem {
   overallStatus: OrderOverallStatus
   updatedAt: string
   stages: OrderStages
+  products?: OrderProductLine[]
+  totalPrice?: number
+  settlementMethod?: string
 }
 
 export interface OrdersSummary {
@@ -56,6 +68,24 @@ export interface OrdersQueryParams {
   endDate?: string
 }
 
+export interface CreateOrderPayload {
+  contractNo: string
+  buyerName: string
+  products: OrderProductLine[]
+  totalPrice: number
+  settlementMethod: string
+  deliveryDate: string
+}
+
+export interface ContractDetail {
+  contractNo: string
+  buyerName: string
+  products: OrderProductLine[]
+  totalPrice: number
+  settlementMethod: string
+  deliveryDate: string
+}
+
 export interface StageRecordField {
   label: string
   value: string
@@ -68,6 +98,7 @@ export interface StageRecordItem {
   operator: string
   status: string
   fields: StageRecordField[]
+  sourceLabel?: string
 }
 
 export interface StageProgress {

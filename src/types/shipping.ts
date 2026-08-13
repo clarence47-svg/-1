@@ -14,7 +14,18 @@ export type ShippingStatus =
 
 export type ShippingApprovalStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type ShippingApplicationStatus = 'pendingApproval' | 'pendingShipment' | 'shipped' | 'rejected' | 'cancelled'
-export type ShippingFilterKey = 'all' | 'available' | 'pendingApproval' | 'pendingShipment' | 'partial' | 'shipped' | 'exception'
+export type ShippingFilterKey =
+  | 'all'
+  | 'available'
+  | 'pendingApproval'
+  | 'pendingShipment'
+  | 'partial'
+  | 'shipped'
+  | 'exception'
+  | 'availableGroup'
+  | 'pendingShipmentGroup'
+export type ShippingSummaryKey = 'available' | 'pendingApproval' | 'pendingShipment' | 'partial' | 'pendingShipmentGroup' | 'shipped' | 'exception'
+export type ShippingDrawerSection = 'overview' | 'applications' | 'shipments' | 'exceptions' | 'activities'
 export type ShippingExceptionType = 'quantity' | 'product' | 'logistics' | 'address' | 'other'
 export type ShippingExceptionStatus = 'pending' | 'processing' | 'completed'
 
@@ -43,14 +54,19 @@ export interface ShippingOrderListItem {
   shippingStatus: ShippingStatus
   approvalStatus: ShippingApprovalStatus
   latestApplicationId: string | null
+  latestExceptionType: ShippingExceptionType | null
+  latestExceptionStatus: ShippingExceptionStatus | null
   latestShipmentAt: string | null
   owner: string
   updatedAt: string
   hasException: boolean
   permissions: ShippingPermissions
+  sourceType?: 'after_sales'
+  sourceId?: string
+  sourceLabel?: string
 }
 
-export type ShippingSummary = Record<Exclude<ShippingFilterKey, 'all'>, number>
+export type ShippingSummary = Record<ShippingSummaryKey, number>
 
 export interface ShippingOrdersResponse {
   summary: ShippingSummary
@@ -153,7 +169,22 @@ export interface ShippingActivity {
   tone: BusinessStatusValue
 }
 
+export interface ShippingProductSummary {
+  productId: string
+  productCode: string
+  productName: string
+  productSpecification: string
+  executionQuantity: number
+  inboundQuantity: number
+  shippedQuantity: number
+  reservedQuantity: number
+  availableQuantity: number
+  shippingStatus: ShippingStatus
+  updatedAt: string
+}
+
 export interface ShippingOrderDetail extends ShippingOrderListItem {
+  products: ShippingProductSummary[]
   applications: ShippingApplication[]
   shipmentRecords: ShipmentRecord[]
   exceptions: ShippingException[]
